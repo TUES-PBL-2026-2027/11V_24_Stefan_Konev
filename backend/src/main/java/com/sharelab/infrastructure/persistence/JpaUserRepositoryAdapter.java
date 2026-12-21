@@ -23,6 +23,11 @@ public class JpaUserRepositoryAdapter implements UserRepository {
     }
 
     @Override
+    public Optional<User> findByIdWithOrganization(Long id) {
+        return springDataRepository.findByIdWithOrganization(id);
+    }
+
+    @Override
     public Optional<User> findByEmailIgnoreCase(String email) {
         return springDataRepository.findByEmailIgnoreCase(email);
     }
