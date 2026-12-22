@@ -2,6 +2,7 @@ package com.sharelab.infrastructure.persistence;
 
 import com.sharelab.domain.model.Reservation;
 import com.sharelab.domain.model.ReservationStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,8 +12,10 @@ import java.util.List;
 
 interface SpringDataReservationRepository extends JpaRepository<Reservation, Long> {
 
+    @EntityGraph(attributePaths = {"equipment", "equipment.organization", "requestedBy", "requestedBy.organization", "decidedBy"})
     List<Reservation> findByRequestedByIdOrderByCreatedAtDesc(Long userId);
 
+    @EntityGraph(attributePaths = {"equipment", "equipment.organization", "requestedBy", "requestedBy.organization", "decidedBy"})
     List<Reservation> findByEquipmentOrganizationIdOrderByCreatedAtDesc(Long organizationId);
 
     List<Reservation> findByEquipmentIdAndStatus(Long equipmentId, ReservationStatus status);
