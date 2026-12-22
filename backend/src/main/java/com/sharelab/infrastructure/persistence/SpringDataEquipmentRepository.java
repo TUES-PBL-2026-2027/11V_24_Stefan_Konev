@@ -2,6 +2,9 @@ package com.sharelab.infrastructure.persistence;
 
 import com.sharelab.domain.model.Equipment;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
@@ -13,25 +16,18 @@ import java.util.Optional;
 
 interface SpringDataEquipmentRepository extends JpaRepository<Equipment, Long>, JpaSpecificationExecutor<Equipment> {
 
+    @Override
+    @EntityGraph(attributePaths = {"category", "organization"})
+    Optional<Equipment> findById(Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT e FROM Equipment e WHERE e.id = :id")
     Optional<Equipment> findByIdForUpdate(@Param("id") Long id);
 
+    @EntityGraph(attributePaths = {"category", "organization"})
     List<Equipment> findByOrganizationIdOrderByCreatedAtDesc(Long organizationId);
 
-    @Query("""
-            SELECT e
-            FROM Equipment e
-            WHERE e.status = com.sharelab.domain.model.EquipmentStatus.ACTIVE
-              AND e.organization.active = true
-              AND LOWER(e.name) LIKE :namePattern
-              AND (:categoryId IS NULL OR e.category.id = :categoryId)
-              AND (:organizationId IS NULL OR e.organization.id = :organizationId)
-            ORDER BY e.createdAt DESC
-            """)
-    List<Equipment> findActiveByCriteria(
-            @Param("namePattern") String namePattern,
-            @Param("categoryId") Long categoryId,
-            @Param("organizationId") Long organizationId
-    );
+    @Override
+    @EntityGraph(attributePaths = {"category", "organization"})
+    List<Equipment> findAll(Specification<Equipment> spec, Sort sort);
 }
