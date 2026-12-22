@@ -20,6 +20,7 @@ interface SpringDataUserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmailIgnoreCase(String email);
 
+    @EntityGraph(attributePaths = "organization")
     List<User> findByOrganizationIdOrderByFullNameAsc(Long organizationId);
 
     boolean existsByOrganizationIdAndRole(Long organizationId, UserRole role);
