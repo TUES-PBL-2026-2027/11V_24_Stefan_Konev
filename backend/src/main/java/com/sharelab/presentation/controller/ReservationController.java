@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -49,5 +50,23 @@ public class ReservationController {
             @AuthenticationPrincipal AuthenticatedUser currentUser
     ) {
         return ResponseEntity.ok(reservationService.listIncomingReservations(currentUser.getUserId()));
+    }
+
+    @PostMapping("/{id}/approve")
+    @PreAuthorize("hasRole('ORG_ADMIN')")
+    public ResponseEntity<ReservationResponse> approve(
+            @AuthenticationPrincipal AuthenticatedUser currentUser,
+            @PathVariable Long id
+    ) {
+        return ResponseEntity.ok(reservationService.approveReservation(currentUser.getUserId(), id));
+    }
+
+    @PostMapping("/{id}/reject")
+    @PreAuthorize("hasRole('ORG_ADMIN')")
+    public ResponseEntity<ReservationResponse> reject(
+            @AuthenticationPrincipal AuthenticatedUser currentUser,
+            @PathVariable Long id
+    ) {
+        return ResponseEntity.ok(reservationService.rejectReservation(currentUser.getUserId(), id));
     }
 }

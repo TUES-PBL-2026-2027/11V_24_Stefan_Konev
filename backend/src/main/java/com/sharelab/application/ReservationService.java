@@ -16,6 +16,7 @@ import com.sharelab.presentation.dto.response.ReservationResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -110,6 +111,87 @@ public class ReservationService {
                 ).stream()
                 .map(ReservationResponse::from)
                 .toList();
+    }
+
+    @Transactional
+    public ReservationResponse approveReservation(Long actingAdminId, Long reservationId) {
+        // 1. Acting user is an active ORG_ADMIN belonging to an active organization
+        User admin = requireActiveOrgAdmin(actingAdminId);
+
+        // Load reservation lazily so equipment is NOT cached before acquiring the write lock
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found."));
+
+        // Acquire pessimistic write lock (SELECT ... FOR UPDATE) on the target equipment row
+        Equipment lockedEquipment = equipmentRepository.findByIdForUpdate(reservation.getEquipment().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Equipment not found."));
+
+        // 1b. Ownership check against the equipment-owning organization
+        if (!lockedEquipment.isOwnedBy(admin.getOrganization().getId())) {
+            throw new ForbiddenOperationException(
+                    "You can only decide reservations for equipment belonging to your own organization."
+            );
+        }
+
+        // 2-3. Owning organization and equipment must still be active
+        if (!lockedEquipment.getOrganization().isActive()) {
+            throw new ConflictException("Cannot approve reservation because the owning organization is inactive.");
+        }
+        if (!lockedEquipment.isActive()) {
+            throw new ConflictException("Cannot approve a reservation for inactive equipment.");
+        }
+
+        // 5. Reservation must currently be PENDING (checked before overlap to avoid misleading self-conflict)
+        if (!reservation.isPending()) {
+            throw new ConflictException(
+                    "Cannot approve reservation with status " + reservation.getStatus()
+                            + "; only PENDING reservations can be decided."
+            );
+        }
+
+        // 4. Requesting user and their organization must still be active
+        User requester = reservation.getRequestedBy();
+        if (!requester.isActive() || !requester.getOrganization().isActive()) {
+            throw new ConflictException(
+                    "Cannot approve reservation because the requester or their organization is inactive."
+            );
+        }
+
+        // 6. No overlapping APPROVED reservation exists for this physical device
+        boolean hasApprovedOverlap = reservationRepository.existsOverlappingByEquipmentIdAndStatus(
+                lockedEquipment.getId(),
+                ReservationStatus.APPROVED,
+                reservation.getStartDate(),
+                reservation.getEndDate()
+        );
+        if (hasApprovedOverlap) {
+            throw new ConflictException(
+                    "Cannot approve reservation because it overlaps with an existing approved reservation."
+            );
+        }
+
+        reservation.approve(admin, Instant.now());
+        Reservation saved = reservationRepository.save(reservation);
+        return ReservationResponse.from(saved);
+    }
+
+    @Transactional
+    public ReservationResponse rejectReservation(Long actingAdminId, Long reservationId) {
+        User admin = requireActiveOrgAdmin(actingAdminId);
+
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found."));
+
+        if (!reservation.getEquipment().isOwnedBy(admin.getOrganization().getId())) {
+            throw new ForbiddenOperationException(
+                    "You can only decide reservations for equipment belonging to your own organization."
+            );
+        }
+
+        // SPEC allows rejecting PENDING requests even if equipment or requester is inactive
+        reservation.reject(admin, Instant.now());
+        Reservation saved = reservationRepository.save(reservation);
+        return ReservationResponse.from(saved);
     }
 
     private User requireActiveUser(Long userId) {
