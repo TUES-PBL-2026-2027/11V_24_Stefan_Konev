@@ -1,0 +1,213 @@
+name: ShareLab CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  BACKEND_IMAGE: ghcr.io/tues-pbl-2026-2027/sharelab-backend
+  FRONTEND_IMAGE: ghcr.io/tues-pbl-2026-2027/sharelab-frontend
+  K8S_NAMESPACE: sharelab
+  K3D_CLUSTER: sharelab
+
+jobs:
+  # Stage 1: Build & Test
+  build-and-test:
+    name: Stage 1 — Build & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Run backend unit & security tests
+        working-directory: backend
+        run: |
+          chmod +x mvnw
+          ./mvnw -B test
+
+      - name: Run frontend checks
+        run: |
+          set -euo pipefail
+
+          required_pages=(
+            "frontend/index.html"
+            "frontend/dashboard.html"
+            "frontend/equipment.html"
+            "frontend/equipment-detail.html"
+            "frontend/equipment-form.html"
+            "frontend/my-reservations.html"
+            "frontend/incoming-requests.html"
+            "frontend/users.html"
+            "frontend/organization.html"
+          )
+
+          for page in "${required_pages[@]}"; do
+            if [ ! -f "$page" ]; then
+              echo "ERROR: Missing required HTML page: $page"
+              exit 1
+            fi
+          done
+          echo "All ${#required_pages[@]} required HTML pages are present."
+
+          for js_file in frontend/js/*.js; do
+            echo "Checking JS syntax: $js_file"
+            node --check "$js_file"
+          done
+          echo "All frontend JavaScript files passed syntax checks."
+
+          if [ ! -f "frontend/nginx.conf" ]; then
+            echo "ERROR: Missing frontend/nginx.conf"
+            exit 1
+          fi
+          grep -q "location /api/" frontend/nginx.conf || {
+            echo "ERROR: frontend/nginx.conf is missing 'location /api/' reverse proxy block."
+            exit 1
+          }
+          grep -q "location = /health" frontend/nginx.conf || {
+            echo "ERROR: frontend/nginx.conf is missing 'location = /health' endpoint."
+            exit 1
+          }
+          echo "frontend/nginx.conf checks passed."
+
+  # Stage 2: Containerize & Push to GHCR
+  containerize-and-push:
+    name: Stage 2 — Containerize & Push
+    needs: build-and-test
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+            ${{ env.BACKEND_IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+            ${{ env.FRONTEND_IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Stage 3: Deploy to Local Kubernetes Cluster (Self-Hosted Runner on Ubuntu VM)
+  deploy-k8s:
+    name: Stage 3 — Deploy to Kubernetes
+    needs: containerize-and-push
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: self-hosted
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull immutable images from GHCR
+        run: |
+          set -euo pipefail
+          docker pull "${{ env.BACKEND_IMAGE }}:${{ github.sha }}"
+          docker pull "${{ env.FRONTEND_IMAGE }}:${{ github.sha }}"
+
+      - name: Import images into K3d cluster
+        run: |
+          set -euo pipefail
+          if command -v k3d >/dev/null 2>&1; then
+            echo "Importing images into K3d cluster '${K3D_CLUSTER}'..."
+            k3d image import \
+              "${{ env.BACKEND_IMAGE }}:${{ github.sha }}" \
+              "${{ env.FRONTEND_IMAGE }}:${{ github.sha }}" \
+              -c "${K3D_CLUSTER}"
+          else
+            echo "k3d not found on runner — skipping image import."
+          fi
+
+      - name: Ensure namespace and secret exist
+        run: |
+          set -euo pipefail
+          kubectl apply -f k8s/namespace.yaml
+          if ! kubectl get secret sharelab-secret -n "${K8S_NAMESPACE}" >/dev/null 2>&1; then
+            echo "ERROR: Secret 'sharelab-secret' is missing in namespace '${K8S_NAMESPACE}'."
+            echo "Create it on the VM from k8s/secret.example.yaml and run: kubectl apply -f k8s/secret.yaml"
+            exit 1
+          fi
+
+      - name: Apply Kubernetes manifests
+        run: |
+          set -euo pipefail
+          kubectl apply -f k8s/configmap.yaml
+          kubectl apply -f k8s/postgres-pv-pvc.yaml
+          kubectl apply -f k8s/postgres-statefulset.yaml
+          kubectl apply -f k8s/postgres-service.yaml
+          kubectl apply -f k8s/backend-service.yaml
+          kubectl apply -f k8s/frontend-service.yaml
+
+          sed "s|:latest|:${{ github.sha }}|g" k8s/backend-deployment.yaml | kubectl apply -f -
+          sed "s|:latest|:${{ github.sha }}|g" k8s/frontend-deployment.yaml | kubectl apply -f -
+
+      - name: Wait for rollouts to complete
+        run: |
+          set -euo pipefail
+          kubectl rollout status statefulset/postgres -n "${K8S_NAMESPACE}" --timeout=120s
+          kubectl rollout status deployment/backend -n "${K8S_NAMESPACE}" --timeout=180s
+          kubectl rollout status deployment/frontend -n "${K8S_NAMESPACE}" --timeout=120s
+
+      - name: Verify deployed resources and health endpoint
+        run: |
+          set -euo pipefail
+          kubectl get pods,svc -n "${K8S_NAMESPACE}"
+          for i in 1 2 3 4 5; do
+            if curl -sf http://localhost:30080/health; then
+              echo "Health check succeeded!"
+              exit 0
+            fi
+            echo "Attempt $i/5 failed — waiting 3 seconds..."
+            sleep 3
+          done
+          echo "ERROR: Frontend health check at http://localhost:30080/health failed after 5 attempts."
+          exit 1
