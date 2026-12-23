@@ -142,12 +142,42 @@
             return request("/api/auth/me", { skipAuthRedirect: true });
         },
 
-        // Reference Data
+        // Reference Data & Organization Admin
         getCategories() {
             return request("/api/categories");
         },
         getOrganizations() {
             return request("/api/organizations");
+        },
+        getMyOrganization() {
+            return request("/api/organizations/me");
+        },
+        updateMyOrganization(payload) {
+            return request("/api/organizations/me", {
+                method: "PUT",
+                body: payload
+            });
+        },
+
+        // Users (ORG_ADMIN only)
+        getUsers() {
+            return request("/api/users");
+        },
+        createMember(payload) {
+            return request("/api/users", {
+                method: "POST",
+                body: payload
+            });
+        },
+        deactivateUser(id) {
+            return request(`/api/users/${encodeURIComponent(id)}/deactivate`, {
+                method: "PATCH"
+            });
+        },
+        reactivateUser(id) {
+            return request(`/api/users/${encodeURIComponent(id)}/reactivate`, {
+                method: "PATCH"
+            });
         },
 
         // Equipment

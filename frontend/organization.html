@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organization Profile — ShareLab</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/styles.css" rel="stylesheet">
+</head>
+<body>
+    <div id="navbar-container"></div>
+
+    <main class="container-xl py-4 px-3 px-lg-4">
+        <div id="page-alert" aria-live="polite"></div>
+
+        <!-- Forbidden Fallback -->
+        <div id="access-blocked" class="sl-card sl-empty-state d-none">
+            <i class="bi bi-shield-exclamation text-danger"></i>
+            <h1 class="h5 fw-bold mb-2">403 — Forbidden</h1>
+            <p class="text-muted mb-3">
+                Only organization administrators (<code>ORG_ADMIN</code>) can view and edit their organization's profile.
+            </p>
+            <a href="dashboard.html" class="btn btn-outline-primary">
+                <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+            </a>
+        </div>
+
+        <!-- Main Content -->
+        <div id="page-content" class="d-none">
+            <div class="sl-page-header d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                <div>
+                    <h1 class="sl-page-title">Organization Profile</h1>
+                    <p class="text-muted mb-0">
+                        View and update your institution's official details displayed across ShareLab.
+                    </p>
+                </div>
+                <div>
+                    <a href="dashboard.html" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+                    </a>
+                </div>
+            </div>
+
+            <!-- Loading State -->
+            <div id="org-loading" class="text-center py-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading organization profile...</span>
+                </div>
+                <p class="text-muted small mt-2 mb-0">Loading organization details...</p>
+            </div>
+
+            <!-- Profile Form & Summary -->
+            <div id="org-layout" class="row g-4 d-none">
+                <div class="col-12 col-lg-8">
+                    <section class="sl-card p-4" aria-label="Edit Organization Profile">
+                        <h2 class="h5 fw-bold mb-3">
+                            <i class="bi bi-building me-2 text-primary"></i>Institution Details
+                        </h2>
+
+                        <form id="org-form" novalidate>
+                            <div class="row g-3 mb-3">
+                                <div class="col-12 col-md-8">
+                                    <label for="org-name" class="form-label fw-semibold">
+                                        Organization Name <span class="text-danger">*</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        class="form-control"
+                                        id="org-name"
+                                        name="name"
+                                        maxlength="150"
+                                        required
+                                    >
+                                    <div class="invalid-feedback" id="err-name"></div>
+                                </div>
+
+                                <div class="col-12 col-md-4">
+                                    <label for="org-type" class="form-label fw-semibold">
+                                        Type <span class="text-danger">*</span>
+                                    </label>
+                                    <select class="form-select" id="org-type" name="type" required>
+                                        <option value="">Select type...</option>
+                                        <option value="SCHOOL">School</option>
+                                        <option value="UNIVERSITY">University</option>
+                                        <option value="OTHER">Other Organization</option>
+                                    </select>
+                                    <div class="invalid-feedback" id="err-type"></div>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="org-address" class="form-label fw-semibold">
+                                    Address <span class="text-danger">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    class="form-control"
+                                    id="org-address"
+                                    name="address"
+                                    maxlength="255"
+                                    required
+                                >
+                                <div class="invalid-feedback" id="err-address"></div>
+                            </div>
+
+                            <div class="row g-3 mb-4">
+                                <div class="col-12 col-md-6">
+                                    <label for="org-email" class="form-label fw-semibold">
+                                        Contact Email <span class="text-danger">*</span>
+                                    </label>
+                                    <input
+                                        type="email"
+                                        class="form-control"
+                                        id="org-email"
+                                        name="contactEmail"
+                                        maxlength="150"
+                                        required
+                                    >
+                                    <div class="invalid-feedback" id="err-contactEmail"></div>
+                                </div>
+
+                                <div class="col-12 col-md-6">
+                                    <label for="org-phone" class="form-label fw-semibold">
+                                        Phone Number <span class="text-muted fw-normal small">(Optional)</span>
+                                    </label>
+                                    <input
+                                        type="tel"
+                                        class="form-control"
+                                        id="org-phone"
+                                        name="phone"
+                                        maxlength="30"
+                                        placeholder="e.g. +359 2 123 4567"
+                                    >
+                                    <div class="invalid-feedback" id="err-phone"></div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="submit" class="btn btn-sl-primary px-4" id="save-btn">
+                                    <span class="spinner-border spinner-border-sm me-2 d-none" id="save-spinner" role="status" aria-hidden="true"></span>
+                                    <span id="save-text">
+                                        <i class="bi bi-check-lg me-1"></i>Save Changes
+                                    </span>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" id="reset-btn">
+                                    Reset Changes
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+                </div>
+
+                <!-- Right Column: Metadata Summary -->
+                <div class="col-12 col-lg-4">
+                    <section class="sl-card p-4" aria-label="Organization Summary">
+                        <h2 class="h6 fw-bold text-uppercase text-muted mb-3">Organization Summary</h2>
+                        <dl class="sl-detail-meta mb-0">
+                            <dt>Status</dt>
+                            <dd id="summary-status"></dd>
+
+                            <dt>Institution Type</dt>
+                            <dd id="summary-type"></dd>
+
+                            <dt>Created On</dt>
+                            <dd class="mb-0" id="summary-created-at"></dd>
+                        </dl>
+                        <hr class="my-3">
+                        <p class="small text-muted mb-0">
+                            <i class="bi bi-info-circle me-1"></i>Organization deactivation cannot be performed via profile edits. Contact platform operations for lifecycle changes.
+                        </p>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="sl-footer py-3 mt-5">
+        <div class="container-xl px-3 px-lg-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
+            <span>ShareLab — Educational Equipment Sharing Platform</span>
+            <span>Authenticated Institutional Portal</span>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/organization.js"></script>
+</body>
+</html>
