@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Publish Equipment — ShareLab</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="css/styles.css" rel="stylesheet">
+</head>
+<body>
+    <div id="navbar-container"></div>
+
+    <main class="container-xl py-4 px-3 px-lg-4">
+        <nav aria-label="breadcrumb" class="mb-3">
+            <ol class="breadcrumb mb-0 small">
+                <li class="breadcrumb-item"><a href="dashboard.html" class="text-decoration-none">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="equipment.html" class="text-decoration-none">Equipment</a></li>
+                <li class="breadcrumb-item active" aria-current="page" id="breadcrumb-action">Publish</li>
+            </ol>
+        </nav>
+
+        <div id="page-alert" aria-live="polite"></div>
+
+        <!-- Page Header -->
+        <div class="sl-page-header d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+            <div>
+                <h1 class="sl-page-title" id="form-page-title">Publish Equipment</h1>
+                <p class="text-muted mb-0" id="form-page-subtitle">
+                    Register a physical device owned by your organization. Each physical unit must be created as its own record.
+                </p>
+            </div>
+            <div>
+                <a href="equipment.html" class="btn btn-outline-secondary" id="back-link">
+                    <i class="bi bi-arrow-left me-1"></i>Back to Catalog
+                </a>
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="form-loading" class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading form...</span>
+            </div>
+            <p class="text-muted small mt-2 mb-0">Preparing equipment form...</p>
+        </div>
+
+        <!-- Forbidden / Error Fallback -->
+        <div id="form-blocked" class="sl-card sl-empty-state d-none">
+            <i class="bi bi-shield-exclamation text-danger"></i>
+            <h2 class="h5 fw-bold mb-2" id="form-blocked-title">Access Denied</h2>
+            <p class="text-muted mb-3" id="form-blocked-message"></p>
+            <a href="equipment.html" class="btn btn-outline-primary">
+                <i class="bi bi-arrow-left me-1"></i>Return to Equipment Catalog
+            </a>
+        </div>
+
+        <!-- Form Layout -->
+        <div id="form-content" class="row g-4 d-none">
+            <div class="col-12 col-lg-8">
+                <div class="sl-card p-4">
+                    <form id="equipment-form" novalidate>
+                        <div class="mb-3">
+                            <label for="eq-name" class="form-label fw-semibold">
+                                Equipment Name <span class="text-danger">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="eq-name"
+                                name="name"
+                                maxlength="150"
+                                placeholder="e.g. Dell Latitude 5430 Laptop #1"
+                                required
+                            >
+                            <div class="invalid-feedback" id="err-name"></div>
+                            <div class="form-text">Up to 150 characters.</div>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-md-6">
+                                <label for="eq-category" class="form-label fw-semibold">
+                                    Category <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select" id="eq-category" name="categoryId" required>
+                                    <option value="">Select a category...</option>
+                                </select>
+                                <div class="invalid-feedback" id="err-categoryId"></div>
+                            </div>
+
+                            <div class="col-12 col-md-6">
+                                <label for="eq-condition" class="form-label fw-semibold">
+                                    Condition <span class="text-danger">*</span>
+                                </label>
+                                <select class="form-select" id="eq-condition" name="condition" required>
+                                    <option value="">Select condition...</option>
+                                    <option value="NEW">New</option>
+                                    <option value="VERY_GOOD">Very Good</option>
+                                    <option value="GOOD">Good</option>
+                                    <option value="FAIR">Fair</option>
+                                </select>
+                                <div class="invalid-feedback" id="err-condition"></div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="eq-model" class="form-label fw-semibold">
+                                Model <span class="text-muted fw-normal small">(Optional)</span>
+                            </label>
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="eq-model"
+                                name="model"
+                                maxlength="100"
+                                placeholder="e.g. Latitude 5430 / Prusa MK4"
+                            >
+                            <div class="invalid-feedback" id="err-model"></div>
+                            <div class="form-text">Up to 100 characters.</div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="eq-description" class="form-label fw-semibold">
+                                Description <span class="text-danger">*</span>
+                            </label>
+                            <textarea
+                                class="form-control"
+                                id="eq-description"
+                                name="description"
+                                rows="5"
+                                maxlength="5000"
+                                placeholder="Provide specifications, included accessories, and pickup/usage notes..."
+                                required
+                            ></textarea>
+                            <div class="invalid-feedback" id="err-description"></div>
+                            <div class="form-text d-flex justify-content-between">
+                                <span>Required. Up to 5,000 characters.</span>
+                                <span id="description-count">0 / 5000</span>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" class="btn btn-sl-primary px-4" id="submit-btn">
+                                <span class="spinner-border spinner-border-sm me-2 d-none" id="submit-spinner" role="status" aria-hidden="true"></span>
+                                <span id="submit-text">Publish Equipment</span>
+                            </button>
+                            <a href="equipment.html" class="btn btn-outline-secondary" id="cancel-btn">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="col-12 col-lg-4">
+                <!-- Create Mode Ownership Note -->
+                <div class="sl-card p-4 mb-4" id="create-info-card">
+                    <h2 class="h6 fw-bold text-uppercase text-muted mb-2">
+                        <i class="bi bi-info-circle me-1"></i>Publishing Guidelines
+                    </h2>
+                    <ul class="small text-muted ps-3 mb-0">
+                        <li class="mb-2">Ownership is automatically assigned to <strong id="owner-org-label">your organization</strong>.</li>
+                        <li class="mb-2">Newly published devices start with status <strong>ACTIVE</strong>.</li>
+                        <li class="mb-2">Every physical device is a separate record (no quantity field).</li>
+                        <li>Only an organization administrator (<code>ORG_ADMIN</code>) can edit, deactivate, or reactivate equipment after publishing.</li>
+                    </ul>
+                </div>
+
+                <!-- Edit Mode Lifecycle Card -->
+                <div class="sl-card p-4 d-none" id="lifecycle-card">
+                    <h2 class="h6 fw-bold text-uppercase text-muted mb-2">
+                        <i class="bi bi-toggle-on me-1"></i>Equipment Lifecycle
+                    </h2>
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <span class="small fw-semibold">Current Status:</span>
+                        <span id="lifecycle-status-badge"></span>
+                    </div>
+                    <p class="small text-muted mb-3">
+                        Deactivating hides this device from active search and blocks new reservation requests or approvals while preserving history.
+                    </p>
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-outline-danger d-none" id="form-deactivate-btn">
+                            <i class="bi bi-slash-circle me-1"></i>Deactivate Equipment
+                        </button>
+                        <button type="button" class="btn btn-outline-success d-none" id="form-reactivate-btn">
+                            <i class="bi bi-check-circle me-1"></i>Reactivate Equipment
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="sl-footer py-3 mt-5">
+        <div class="container-xl px-3 px-lg-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
+            <span>ShareLab — Educational Equipment Sharing Platform</span>
+            <span>Authenticated Institutional Portal</span>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/equipment-form.js"></script>
+</body>
+</html>
