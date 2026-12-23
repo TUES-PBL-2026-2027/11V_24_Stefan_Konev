@@ -65,27 +65,246 @@
             return;
         }
 
+        const todayIso = ShareLabUI.getTodayIsoDate();
         reservationContentEl.innerHTML = `
-            <div class="border rounded-3 bg-light p-3 p-md-4">
-                <div class="d-flex align-items-start gap-3">
-                    <i class="bi bi-calendar-range fs-3 text-primary flex-shrink-0"></i>
-                    <div>
-                        <p class="fw-semibold mb-1">Available for Reservation Requests</p>
-                        <p class="text-muted small mb-3">
-                            This device is active and owned by a partner institution. The interactive date-range reservation request form will be activated in Milestone 9.
-                        </p>
-                        <div class="d-flex flex-wrap gap-2">
-                            <a href="my-reservations.html" class="btn btn-sm btn-outline-primary">
-                                <i class="bi bi-calendar-check me-1"></i>View My Reservations
-                            </a>
-                            <a href="equipment.html" class="btn btn-sm btn-outline-secondary">
-                                Browse Other Equipment
-                            </a>
-                        </div>
+            <div id="reservation-alert" aria-live="polite"></div>
+            <p class="text-muted small mb-3">
+                Submit a temporary reservation request for this device. Dates are inclusive of both start and end dates, and requests remain <strong>PENDING</strong> until approved or rejected by the owning institution's administrator.
+            </p>
+            <form id="reservation-form" novalidate>
+                <div class="row g-3 mb-3">
+                    <div class="col-12 col-sm-6">
+                        <label for="res-start-date" class="form-label fw-semibold">
+                            Start Date <span class="text-danger">*</span>
+                        </label>
+                        <input
+                            type="date"
+                            class="form-control"
+                            id="res-start-date"
+                            name="startDate"
+                            min="${todayIso}"
+                            required
+                        >
+                        <div class="invalid-feedback" id="err-startDate"></div>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label for="res-end-date" class="form-label fw-semibold">
+                            End Date <span class="text-danger">*</span>
+                        </label>
+                        <input
+                            type="date"
+                            class="form-control"
+                            id="res-end-date"
+                            name="endDate"
+                            min="${todayIso}"
+                            required
+                        >
+                        <div class="invalid-feedback" id="err-endDate"></div>
                     </div>
                 </div>
-            </div>
+
+                <div class="small text-muted mb-3 d-none" id="res-duration-preview">
+                    <i class="bi bi-calendar-range me-1 text-primary"></i>
+                    <span id="res-duration-text"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label for="res-note" class="form-label fw-semibold">
+                        Request Note <span class="text-muted fw-normal small">(Optional)</span>
+                    </label>
+                    <textarea
+                        class="form-control"
+                        id="res-note"
+                        name="requestNote"
+                        rows="3"
+                        maxlength="2000"
+                        placeholder="Describe your intended educational use, pickup timing, or any helpful context..."
+                    ></textarea>
+                    <div class="invalid-feedback" id="err-requestNote"></div>
+                    <div class="form-text d-flex justify-content-between">
+                        <span>Optional. Up to 2,000 characters.</span>
+                        <span id="res-note-count">0 / 2000</span>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="submit" class="btn btn-sl-primary" id="res-submit-btn">
+                        <span class="spinner-border spinner-border-sm me-2 d-none" id="res-submit-spinner" role="status" aria-hidden="true"></span>
+                        <span id="res-submit-text">
+                            <i class="bi bi-send me-1"></i>Submit Reservation Request
+                        </span>
+                    </button>
+                    <a href="my-reservations.html" class="btn btn-outline-secondary">
+                        <i class="bi bi-calendar-check me-1"></i>My Reservations
+                    </a>
+                </div>
+            </form>
         `;
+
+        bindReservationForm(equipment);
+    }
+
+    function bindReservationForm(equipment) {
+        const form = document.getElementById("reservation-form");
+        const alertBox = document.getElementById("reservation-alert");
+        const startInput = document.getElementById("res-start-date");
+        const endInput = document.getElementById("res-end-date");
+        const noteInput = document.getElementById("res-note");
+        const noteCountEl = document.getElementById("res-note-count");
+        const durationPreview = document.getElementById("res-duration-preview");
+        const durationText = document.getElementById("res-duration-text");
+        const submitBtn = document.getElementById("res-submit-btn");
+        const submitSpinner = document.getElementById("res-submit-spinner");
+        const submitText = document.getElementById("res-submit-text");
+
+        const fieldInputs = {
+            startDate: startInput,
+            endDate: endInput,
+            requestNote: noteInput
+        };
+        const fieldErrorEls = {
+            startDate: document.getElementById("err-startDate"),
+            endDate: document.getElementById("err-endDate"),
+            requestNote: document.getElementById("err-requestNote")
+        };
+
+        function clearValidation() {
+            Object.keys(fieldInputs).forEach((key) => {
+                fieldInputs[key].classList.remove("is-invalid");
+                fieldErrorEls[key].textContent = "";
+            });
+        }
+
+        function setFieldError(field, message) {
+            if (fieldInputs[field] && fieldErrorEls[field]) {
+                fieldInputs[field].classList.add("is-invalid");
+                fieldErrorEls[field].textContent = message;
+            }
+        }
+
+        function updateDurationPreview() {
+            const start = startInput.value;
+            const end = endInput.value;
+            const days = ShareLabUI.calculateInclusiveDays(start, end);
+            if (days === null) {
+                durationPreview.classList.add("d-none");
+                return;
+            }
+            durationText.textContent = days === 1
+                ? "1 day (one-day reservation)"
+                : `${days} days (inclusive)`;
+            durationPreview.classList.remove("d-none");
+        }
+
+        function updateNoteCounter() {
+            noteCountEl.textContent = `${noteInput.value.length} / 2000`;
+        }
+
+        function setSubmitting(isSubmitting) {
+            submitBtn.disabled = isSubmitting;
+            submitSpinner.classList.toggle("d-none", !isSubmitting);
+            submitText.innerHTML = isSubmitting
+                ? "Submitting..."
+                : `<i class="bi bi-send me-1"></i>Submit Reservation Request`;
+        }
+
+        startInput.addEventListener("change", () => {
+            const todayIso = ShareLabUI.getTodayIsoDate();
+            endInput.min = startInput.value && startInput.value >= todayIso
+                ? startInput.value
+                : todayIso;
+            updateDurationPreview();
+        });
+
+        endInput.addEventListener("change", updateDurationPreview);
+        noteInput.addEventListener("input", updateNoteCounter);
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            clearValidation();
+            ShareLabUI.clearAlert(alertBox);
+
+            const todayIso = ShareLabUI.getTodayIsoDate();
+            const startDate = startInput.value.trim();
+            const endDate = endInput.value.trim();
+            const requestNote = noteInput.value.trim();
+
+            let valid = true;
+            if (!startDate) {
+                setFieldError("startDate", "Please select a start date.");
+                valid = false;
+            } else if (startDate < todayIso) {
+                setFieldError("startDate", "Start date cannot be in the past.");
+                valid = false;
+            }
+
+            if (!endDate) {
+                setFieldError("endDate", "Please select an end date.");
+                valid = false;
+            } else if (startDate && endDate < startDate) {
+                setFieldError("endDate", "End date cannot be before start date.");
+                valid = false;
+            }
+
+            if (requestNote.length > 2000) {
+                setFieldError("requestNote", "Request note must not exceed 2000 characters.");
+                valid = false;
+            }
+
+            if (!valid) {
+                ShareLabUI.showAlert(alertBox, "Please correct the highlighted fields and try again.", "danger");
+                return;
+            }
+
+            setSubmitting(true);
+            try {
+                const created = await ShareLabApi.createReservation({
+                    equipmentId: equipment.id,
+                    startDate,
+                    endDate,
+                    requestNote: requestNote === "" ? null : requestNote
+                });
+
+                form.reset();
+                endInput.min = todayIso;
+                updateNoteCounter();
+                durationPreview.classList.add("d-none");
+
+                const rangeText = `${ShareLabUI.formatDate(created.startDate)} – ${ShareLabUI.formatDate(created.endDate)}`;
+                alertBox.innerHTML = `
+                    <div class="alert alert-success alert-dismissible fade show d-flex align-items-start gap-2 shadow-sm" role="alert">
+                        <i class="bi bi-check-circle-fill mt-1 flex-shrink-0"></i>
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold">Reservation request submitted!</div>
+                            <div class="small mt-1">
+                                Requested dates: <strong>${ShareLabUI.escapeHtml(rangeText)}</strong> • Status:
+                                ${ShareLabUI.renderStatusBadge(created.status)}
+                            </div>
+                            <div class="mt-2">
+                                <a href="my-reservations.html" class="alert-link small">
+                                    Track this request in My Reservations <i class="bi bi-arrow-right ms-1"></i>
+                                </a>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                `;
+            } catch (error) {
+                if (error.fieldErrors && typeof error.fieldErrors === "object") {
+                    Object.entries(error.fieldErrors).forEach(([field, msg]) => {
+                        setFieldError(field, msg);
+                    });
+                }
+                ShareLabUI.showAlert(
+                    alertBox,
+                    error.message || "Unable to submit reservation request.",
+                    "danger",
+                    error.fieldErrors
+                );
+            } finally {
+                setSubmitting(false);
+            }
+        });
     }
 
     function renderEquipment(equipment, user) {

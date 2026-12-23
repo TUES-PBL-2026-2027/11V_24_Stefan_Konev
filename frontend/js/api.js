@@ -188,12 +188,28 @@
             });
         },
 
-        // Reservations (used in Dashboard counts and Milestone 9 views)
+        // Reservations
+        createReservation(payload) {
+            return request("/api/reservations", {
+                method: "POST",
+                body: payload
+            });
+        },
         getMyReservations() {
             return request("/api/reservations/my");
         },
         getIncomingReservations() {
             return request("/api/reservations/incoming");
+        },
+        approveReservation(id) {
+            return request(`/api/reservations/${encodeURIComponent(id)}/approve`, {
+                method: "POST"
+            });
+        },
+        rejectReservation(id) {
+            return request(`/api/reservations/${encodeURIComponent(id)}/reject`, {
+                method: "POST"
+            });
         }
     };
 

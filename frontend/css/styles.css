@@ -303,6 +303,31 @@ main {
     border-color: #c7d2fe;
 }
 
+.sl-badge-phase-upcoming {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+}
+
+.sl-badge-phase-active {
+    background-color: #ecfeff;
+    color: #0e7490;
+    border-color: #a5f3fc;
+}
+
+.sl-badge-phase-completed {
+    background-color: #f1f5f9;
+    color: #475569;
+    border-color: #cbd5e1;
+}
+
+.sl-note-preview {
+    max-width: 240px;
+    white-space: pre-line;
+    word-break: break-word;
+    line-height: 1.4;
+}
+
 /* Equipment Table & Details */
 .sl-table th {
     font-size: 0.78rem;

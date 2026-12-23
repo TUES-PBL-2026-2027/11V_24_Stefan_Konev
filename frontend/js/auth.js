@@ -116,6 +116,77 @@
         return labels[type] || type || "Organization";
     }
 
+    function getTodayIsoDate() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, "0");
+        const day = String(now.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+    }
+
+    function parseIsoDateLocal(isoDate) {
+        if (!isoDate || typeof isoDate !== "string") {
+            return null;
+        }
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+        if (!match) {
+            return null;
+        }
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+        const date = new Date(year, month - 1, day);
+        if (
+            date.getFullYear() !== year
+            || date.getMonth() !== month - 1
+            || date.getDate() !== day
+        ) {
+            return null;
+        }
+        return date;
+    }
+
+    function formatDate(isoDate) {
+        if (!isoDate) {
+            return "—";
+        }
+        const date = parseIsoDateLocal(isoDate);
+        if (!date) {
+            return escapeHtml(isoDate);
+        }
+        return date.toLocaleDateString(undefined, {
+            year: "numeric",
+            month: "short",
+            day: "numeric"
+        });
+    }
+
+    function calculateInclusiveDays(startDate, endDate) {
+        const start = parseIsoDateLocal(startDate);
+        const end = parseIsoDateLocal(endDate);
+        if (!start || !end) {
+            return null;
+        }
+        const utcStart = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+        const utcEnd = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+        const diffDays = Math.round((utcEnd - utcStart) / 86400000);
+        return diffDays >= 0 ? diffDays + 1 : null;
+    }
+
+    function renderApprovedPhaseBadge(startDate, endDate) {
+        if (!startDate || !endDate) {
+            return "";
+        }
+        const today = getTodayIsoDate();
+        if (endDate < today) {
+            return `<span class="sl-badge sl-badge-phase-completed"><i class="bi bi-check2-all"></i>Completed</span>`;
+        }
+        if (startDate > today) {
+            return `<span class="sl-badge sl-badge-phase-upcoming"><i class="bi bi-calendar-event"></i>Upcoming</span>`;
+        }
+        return `<span class="sl-badge sl-badge-phase-active"><i class="bi bi-play-circle-fill"></i>In Progress</span>`;
+    }
+
     function formatDateTime(isoString) {
         if (!isoString) {
             return "—";
@@ -417,6 +488,10 @@
         consumeFlashMessage,
         formatCondition,
         formatOrgType,
+        getTodayIsoDate,
+        formatDate,
+        calculateInclusiveDays,
+        renderApprovedPhaseBadge,
         formatDateTime,
         renderStatusBadge,
         renderConditionBadge,
