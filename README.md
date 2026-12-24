@@ -439,8 +439,8 @@ Framework: **JUnit 5 + Mockito + Spring Security Test**.
 | `EquipmentServiceTest.java` | 15 | Publish, edit (`ORG_ADMIN` vs `MEMBER`), deactivate/reactivate, search criteria delegation, cross-org denial |
 | `ReservationServiceTest.java` | 32 | All 9 creation checks, past date, end < start, 1-day, adjacent boundaries, overlapping `PENDING` rules, approve/reject, conflict (`409`), inactive equipment/user/org, wrong org admin, decision fields |
 | `UserServiceTest.java` | 8 | Create `MEMBER`, prevent `ORG_ADMIN` creation, deactivate/reactivate, prevent self-deactivation, cross-org denial |
-| `SecurityAuthorizationTest.java` | 12 | Authorized/unauthorized roles (`401`/`403`), cross-org access denial, inactive user/org blocking, role escalation prevention |
-| **Total** | **76** | Complete coverage of `SPEC.md` Section 6 |
+| `SecurityAuthorizationTest.java` | 11 | Authorized/unauthorized roles (`401`/`403`), cross-org access denial, inactive user/org blocking, role escalation prevention |
+| **Total** | **75** | Complete coverage of `SPEC.md` Section 6 |
 
 Run all tests (requires **Java 21**):
 ```bash
@@ -563,7 +563,7 @@ flowchart LR
 
 | Stage | Runner | What It Does |
 | --- | --- | --- |
-| **1 — Build & Test** | `ubuntu-latest` | Sets up Temurin Java 21, runs `./mvnw -B test` (76 tests), verifies all 9 HTML pages exist, checks every `frontend/js/*.js` file with `node --check`, and validates `frontend/nginx.conf` (`/api/` proxy and `/health`). Stops on any failure. |
+| **1 — Build & Test** | `ubuntu-latest` | Sets up Temurin Java 21, runs `./mvnw -B test` (75 tests), verifies all 9 HTML pages exist, checks every `frontend/js/*.js` file with `node --check`, and validates `frontend/nginx.conf` (`/api/` proxy and `/health`). Stops on any failure. |
 | **2 — Containerize & Push** | `ubuntu-latest` | Logs in to `ghcr.io` with `GITHUB_TOKEN`, builds and pushes `sharelab-backend` and `sharelab-frontend` tagged with the immutable commit SHA `${{ github.sha }}` (and `:latest`). |
 | **3 — Deploy to Kubernetes** | `self-hosted` (Ubuntu VM) | Logs in to `ghcr.io`, pulls the exact `:${{ github.sha }}` images, imports them into K3d (`k3d image import`), verifies `sharelab-secret` exists, applies manifests with `:latest` substituted to `:${{ github.sha }}`, waits for `kubectl rollout status`, and verifies `http://localhost:30080/health`. |
 
@@ -619,7 +619,7 @@ cd ~/actions-runner && sudo ./svc.sh status
 - **OOP / SOLID (15 pts):** Encapsulated state transitions, composition over inheritance, SRP/OCP/DIP, constructor injection.
 - **Design Patterns (15 pts):** Repository Pattern + Specification Pattern genuinely implemented and documented.
 - **Clean Code (20 pts):** DTO separation, Bean Validation, centralized `GlobalExceptionHandler`, zero hardcoded mock data.
-- **Testing (10 pts):** 76 JUnit 5 + Mockito + Spring Security tests across 5 test classes runnable with `./mvnw test`.
+- **Testing (10 pts):** 75 JUnit 5 + Mockito + Spring Security tests across 5 test classes runnable with `./mvnw test`.
 - **Git & Documentation (10 pts):** Clean milestone-based commit history, `SPEC.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `docs/virtualbox-ubuntu-setup.md`, and this `README.md`.
 - **Defence (10 pts):** Explain overlap formula, `PESSIMISTIC_WRITE` concurrency locking, JWT + per-request DB active checks, and both design patterns.
 

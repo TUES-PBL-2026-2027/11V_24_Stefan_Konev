@@ -67,7 +67,7 @@ presentation  ──▶  application  ──▶  domain  ◀──  infrastructu
    - Spring Data JPA repositories (`SpringData*Repository`), persistence adapters implementing `domain` repository interfaces (`Jpa*RepositoryAdapter`), and JPA Specifications (`EquipmentSpecifications`).
    - Persistence can be replaced without modifying `application` business logic.
 5. **`config`**:
-   - Spring Security configuration, password encoder (`BCryptPasswordEncoder`), JWT filter/provider (if approved), CORS config for local non-Docker dev, and optional `dev` demo data seeder.
+   - Spring Security configuration, password encoder (`BCryptPasswordEncoder`), stateless JWT filter/service (`JwtAuthenticationFilter`, `JwtService`), CORS config for local non-Docker dev, and `dev`-only demo data seeder (`DevDataSeeder`).
 
 ---
 
@@ -83,7 +83,7 @@ presentation  ──▶  application  ──▶  domain  ◀──  infrastructu
 | Pattern | Problem Solved | Where Implemented | Key Classes / Interfaces |
 | --- | --- | --- | --- |
 | **Repository Pattern** | Decouples business logic from Spring Data JPA / Hibernate so persistence details don't leak into use cases and services are easily unit-tested with Mockito. | `domain.repository` + `infrastructure.persistence` | `EquipmentRepository`, `ReservationRepository`, `UserRepository`, `OrganizationRepository`, `CategoryRepository` & their `Jpa*RepositoryAdapter` implementations |
-| **Specification Pattern** | Dynamically combines optional equipment search filters (name, category, organization, plus mandatory active-equipment & active-organization rules) without an explosion of repository query methods. | `infrastructure.persistence.specification` | `EquipmentSearchCriteria` (domain), `EquipmentSpecifications` (`isActive()`, `hasActiveOrganization()`, `nameContains()`, `hasCategory()`, `hasOrganization()`) combined via `Specification.where(...).and(...)` |
+| **Specification Pattern** | Dynamically combines optional equipment search filters (name, category, organization, plus mandatory active-equipment & active-organization rules) without an explosion of repository query methods. | `infrastructure.persistence` | `EquipmentSearchCriteria` (domain), `EquipmentSpecifications` (`isActive()`, `hasActiveOrganization()`, `nameContains()`, `hasCategory()`, `hasOrganization()`) combined via `Specification.where(...).and(...)` |
 
 ---
 

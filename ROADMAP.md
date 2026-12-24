@@ -1,6 +1,6 @@
 # ShareLab — Step-by-Step Build Roadmap (`ROADMAP.md`)
 
-> **Status:** Approved — ready to begin **Milestone 1**.  
+> **Status:** Completed — all 12 milestones (M1–M12) implemented and verified.  
 > **Workflow:** Each milestone is sized for **one focused chat session**, ends in a working/verifiable state, and maps to small, meaningful Git commits.
 
 ---
