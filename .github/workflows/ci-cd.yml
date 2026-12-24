@@ -187,9 +187,9 @@ jobs:
       - name: Wait for rollouts to complete
         run: |
           set -euo pipefail
-          kubectl rollout status statefulset/postgres -n "${K8S_NAMESPACE}" --timeout=120s
-          kubectl rollout status deployment/backend -n "${K8S_NAMESPACE}" --timeout=180s
-          kubectl rollout status deployment/frontend -n "${K8S_NAMESPACE}" --timeout=120s
+          kubectl rollout status statefulset/postgres -n "${K8S_NAMESPACE}" --timeout=180s
+          kubectl rollout status deployment/backend -n "${K8S_NAMESPACE}" --timeout=360s
+          kubectl rollout status deployment/frontend -n "${K8S_NAMESPACE}" --timeout=180s
 
       - name: Verify deployed resources and health endpoint
         run: |
