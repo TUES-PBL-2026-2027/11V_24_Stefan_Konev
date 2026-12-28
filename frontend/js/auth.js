@@ -9,6 +9,14 @@
     const FLASH_KEY = "sharelab_flash";
     const CONFIRM_MODAL_ID = "sl-confirm-modal";
 
+    const AVATAR_TONES = [
+        "sl-avatar-indigo",
+        "sl-avatar-sky",
+        "sl-avatar-emerald",
+        "sl-avatar-amber",
+        "sl-avatar-violet"
+    ];
+
     // --- Shared UI & Formatting Utilities ---
 
     function escapeHtml(value) {
@@ -21,6 +29,63 @@
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;")
             .replace(/'/g, "&#39;");
+    }
+
+    function getInitials(fullName) {
+        if (!fullName || typeof fullName !== "string") {
+            return "SL";
+        }
+        const parts = fullName.trim().split(/\s+/).filter(Boolean);
+        if (parts.length === 0) {
+            return "SL";
+        }
+        if (parts.length === 1) {
+            return parts[0].slice(0, 2).toUpperCase();
+        }
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function renderAvatar(fullName, sizeClass = "") {
+        const initials = escapeHtml(getInitials(fullName));
+        const str = String(fullName || "");
+        let hash = 0;
+        for (let i = 0; i < str.length; i += 1) {
+            hash = (hash * 31 + str.charCodeAt(i)) | 0;
+        }
+        const tone = AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
+        const extra = sizeClass ? ` ${sizeClass}` : "";
+        return `<span class="sl-avatar ${tone}${extra}" aria-hidden="true">${initials}</span>`;
+    }
+
+    function getCategoryMeta(categoryName) {
+        const normalized = String(categoryName || "").trim().toLowerCase();
+        if (normalized.includes("laptop")) {
+            return { icon: "bi-laptop", toneClass: "sl-cat-laptops" };
+        }
+        if (normalized.includes("printer")) {
+            return { icon: "bi-layers-half", toneClass: "sl-cat-printers" };
+        }
+        if (normalized.includes("camera")) {
+            return { icon: "bi-camera", toneClass: "sl-cat-cameras" };
+        }
+        if (normalized.includes("projector")) {
+            return { icon: "bi-projector", toneClass: "sl-cat-projectors" };
+        }
+        if (normalized.includes("monitor")) {
+            return { icon: "bi-display", toneClass: "sl-cat-monitors" };
+        }
+        return { icon: "bi-cpu", toneClass: "sl-cat-other" };
+    }
+
+    function renderCategoryIcon(categoryName, sizeClass = "") {
+        const meta = getCategoryMeta(categoryName);
+        const extra = sizeClass ? ` ${sizeClass}` : "";
+        return `<span class="sl-cat-icon ${meta.toneClass}${extra}" aria-hidden="true"><i class="bi ${meta.icon}"></i></span>`;
+    }
+
+    function renderCategoryPill(categoryName) {
+        const meta = getCategoryMeta(categoryName);
+        return `<span class="sl-cat-pill"><i class="bi ${meta.icon} text-primary"></i>${escapeHtml(categoryName || "Uncategorized")}</span>`;
     }
 
     function showAlert(container, message, type = "danger", fieldErrors = null) {
@@ -48,7 +113,7 @@
         }
 
         container.innerHTML = `
-            <div class="alert alert-${safeType} alert-dismissible fade show d-flex align-items-start gap-2 shadow-sm" role="alert">
+            <div class="alert alert-${safeType} alert-dismissible fade show d-flex align-items-start gap-2 shadow-sm rounded-3" role="alert">
                 <i class="bi ${iconMap[safeType]} mt-1 flex-shrink-0"></i>
                 <div class="flex-grow-1">
                     <div>${escapeHtml(message)}</div>
@@ -124,6 +189,18 @@
         return `${year}-${month}-${day}`;
     }
 
+    function addDaysIsoDate(baseIsoDate, daysToAdd) {
+        const base = parseIsoDateLocal(baseIsoDate);
+        if (!base) {
+            return getTodayIsoDate();
+        }
+        base.setDate(base.getDate() + Number(daysToAdd || 0));
+        const year = base.getFullYear();
+        const month = String(base.getMonth() + 1).padStart(2, "0");
+        const day = String(base.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+    }
+
     function parseIsoDateLocal(isoDate) {
         if (!isoDate || typeof isoDate !== "string") {
             return null;
@@ -195,10 +272,12 @@
         if (Number.isNaN(date.getTime())) {
             return escapeHtml(isoString);
         }
-        return date.toLocaleDateString(undefined, {
+        return date.toLocaleString(undefined, {
             year: "numeric",
             month: "short",
-            day: "numeric"
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
         });
     }
 
@@ -248,15 +327,18 @@
         modalEl.setAttribute("aria-hidden", "true");
         modalEl.innerHTML = `
             <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content border-0 shadow-lg">
-                    <div class="modal-header">
-                        <h5 class="modal-title fw-bold" id="${CONFIRM_MODAL_ID}-title">Confirm Action</h5>
+                <div class="modal-content border-0 shadow-lg rounded-4">
+                    <div class="modal-header border-bottom-0 pb-0">
+                        <div class="d-flex align-items-center gap-2">
+                            <span id="${CONFIRM_MODAL_ID}-icon" class="sl-stat-icon sl-stat-icon-warning" style="width:2.25rem;height:2.25rem;font-size:1.05rem;"></span>
+                            <h5 class="modal-title fw-bold mb-0" id="${CONFIRM_MODAL_ID}-title">Confirm Action</h5>
+                        </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <div class="modal-body" id="${CONFIRM_MODAL_ID}-body"></div>
-                    <div class="modal-footer">
+                    <div class="modal-body pt-3 text-secondary" id="${CONFIRM_MODAL_ID}-body"></div>
+                    <div class="modal-footer border-top-0 pt-0">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="button" class="btn btn-danger" id="${CONFIRM_MODAL_ID}-confirm">Confirm</button>
+                        <button type="button" class="btn btn-danger px-3" id="${CONFIRM_MODAL_ID}-confirm">Confirm</button>
                     </div>
                 </div>
             </div>
@@ -274,12 +356,23 @@
         const modalEl = ensureConfirmModal();
         const titleEl = document.getElementById(`${CONFIRM_MODAL_ID}-title`);
         const bodyEl = document.getElementById(`${CONFIRM_MODAL_ID}-body`);
+        const iconEl = document.getElementById(`${CONFIRM_MODAL_ID}-icon`);
         const confirmBtn = document.getElementById(`${CONFIRM_MODAL_ID}-confirm`);
 
         titleEl.textContent = title;
         bodyEl.textContent = message;
         confirmBtn.textContent = confirmText;
-        confirmBtn.className = `btn btn-${confirmVariant}`;
+        confirmBtn.className = `btn btn-${confirmVariant} px-3`;
+
+        if (iconEl) {
+            if (confirmVariant === "success") {
+                iconEl.className = "sl-stat-icon sl-stat-icon-success";
+                iconEl.innerHTML = `<i class="bi bi-check-circle-fill"></i>`;
+            } else {
+                iconEl.className = "sl-stat-icon sl-stat-icon-warning";
+                iconEl.innerHTML = `<i class="bi bi-exclamation-triangle-fill"></i>`;
+            }
+        }
 
         const bsModal = global.bootstrap.Modal.getOrCreateInstance(modalEl);
 
@@ -377,28 +470,30 @@
 
         const admin = isOrgAdmin(user);
         const navLinks = [
-            buildNavLink("dashboard.html", "Dashboard", "bi-speedometer2", "dashboard", activePage),
-            buildNavLink("equipment.html", "Equipment", "bi-laptop", "equipment", activePage),
+            buildNavLink("dashboard.html", "Dashboard", "bi-grid-1x2", "dashboard", activePage),
+            buildNavLink("equipment.html", "Catalog", "bi-laptop", "equipment", activePage),
             buildNavLink("equipment-form.html", "Publish", "bi-plus-circle", "equipment-form", activePage),
             buildNavLink("my-reservations.html", "My Reservations", "bi-calendar-check", "my-reservations", activePage)
         ];
 
         if (admin) {
             navLinks.push(
-                buildNavLink("incoming-requests.html", "Incoming Requests", "bi-inbox", "incoming-requests", activePage),
+                buildNavLink("incoming-requests.html", "Incoming", "bi-inbox", "incoming-requests", activePage),
                 buildNavLink("users.html", "Users", "bi-people", "users", activePage),
                 buildNavLink("organization.html", "Organization", "bi-building", "organization", activePage)
             );
         }
 
+        const initials = escapeHtml(getInitials(user.fullName));
+
         container.innerHTML = `
             <nav class="navbar navbar-expand-xl navbar-dark sl-navbar sticky-top">
                 <div class="container-fluid px-3 px-lg-4">
-                    <a class="navbar-brand d-flex align-items-center gap-2" href="dashboard.html">
-                        <span class="sl-brand-mark"><i class="bi bi-share"></i></span>
+                    <a class="navbar-brand d-flex align-items-center gap-2 me-xl-3" href="dashboard.html">
+                        <span class="sl-brand-mark"><i class="bi bi-share-fill"></i></span>
                         <span>ShareLab</span>
                     </a>
-                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#slNavbarMenu"
+                    <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#slNavbarMenu"
                             aria-controls="slNavbarMenu" aria-expanded="false" aria-label="Toggle navigation">
                         <span class="navbar-toggler-icon"></span>
                     </button>
@@ -406,15 +501,18 @@
                         <ul class="navbar-nav me-auto mb-2 mb-xl-0 gap-xl-1">
                             ${navLinks.join("")}
                         </ul>
-                        <div class="d-flex flex-column flex-xl-row align-items-xl-center gap-2 gap-xl-3 pt-2 pt-xl-0 mt-2 mt-xl-0">
-                            <div class="text-white-50 small text-xl-end lh-sm">
-                                <div class="text-white fw-semibold d-flex align-items-center justify-content-xl-end gap-2">
-                                    <span>${escapeHtml(user.fullName)}</span>
-                                    ${renderRoleBadge(user.role)}
+                        <div class="d-flex flex-column flex-xl-row align-items-xl-center gap-2 pt-2 pt-xl-0 mt-2 mt-xl-0">
+                            <div class="sl-nav-user-pill align-self-start align-self-xl-center">
+                                <span class="sl-avatar sl-avatar-sm sl-avatar-nav" aria-hidden="true">${initials}</span>
+                                <div class="lh-sm pe-1">
+                                    <div class="text-white fw-semibold small d-flex align-items-center gap-2">
+                                        <span>${escapeHtml(user.fullName)}</span>
+                                        ${renderRoleBadge(user.role)}
+                                    </div>
+                                    <div class="text-white-50" style="font-size: 0.74rem;">${escapeHtml(user.organizationName)}</div>
                                 </div>
-                                <div>${escapeHtml(user.organizationName)}</div>
                             </div>
-                            <button type="button" class="btn btn-outline-light btn-sm align-self-start align-self-xl-center" id="sl-logout-btn">
+                            <button type="button" class="btn btn-outline-light btn-sm align-self-start align-self-xl-center" id="sl-logout-btn" title="Sign out">
                                 <i class="bi bi-box-arrow-right me-1"></i>Logout
                             </button>
                         </div>
@@ -448,7 +546,6 @@
                 global.location.href = "index.html?reason=session_expired";
                 return null;
             }
-            // Surface network/server errors without silently faking auth
             const alertContainer = document.getElementById("page-alert");
             if (alertContainer) {
                 showAlert(alertContainer, error.message || "Failed to verify session with server.", "danger");
@@ -482,6 +579,11 @@
 
     global.ShareLabUI = {
         escapeHtml,
+        getInitials,
+        renderAvatar,
+        getCategoryMeta,
+        renderCategoryIcon,
+        renderCategoryPill,
         showAlert,
         clearAlert,
         setFlashMessage,
@@ -489,6 +591,7 @@
         formatCondition,
         formatOrgType,
         getTodayIsoDate,
+        addDaysIsoDate,
         formatDate,
         calculateInclusiveDays,
         renderApprovedPhaseBadge,

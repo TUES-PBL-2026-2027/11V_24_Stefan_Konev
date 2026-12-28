@@ -6,7 +6,7 @@
     <title>My Reservations — ShareLab</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link href="css/styles.css" rel="stylesheet">
+    <link href="css/styles.css?v=2" rel="stylesheet">
 </head>
 <body>
     <div id="navbar-container"></div>
@@ -27,41 +27,55 @@
                     <i class="bi bi-arrow-clockwise me-1"></i>Refresh
                 </button>
                 <a href="equipment.html" class="btn btn-sl-primary">
-                    <i class="bi bi-search me-1"></i>Browse Equipment
+                    <i class="bi bi-search me-1"></i>Browse Catalog
                 </a>
             </div>
         </div>
 
-        <!-- Status Filter Tabs -->
-        <ul class="nav nav-tabs sl-tabs mb-0" id="status-tabs" role="tablist">
-            <li class="nav-item" role="presentation">
-                <button class="nav-link active" type="button" role="tab" data-status="ALL" aria-selected="true">
-                    All <span class="badge text-bg-secondary ms-1" id="count-ALL">0</span>
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" type="button" role="tab" data-status="PENDING" aria-selected="false">
-                    Pending <span class="badge text-bg-warning ms-1" id="count-PENDING">0</span>
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" type="button" role="tab" data-status="APPROVED" aria-selected="false">
-                    Approved <span class="badge text-bg-success ms-1" id="count-APPROVED">0</span>
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" type="button" role="tab" data-status="REJECTED" aria-selected="false">
-                    Rejected <span class="badge text-bg-danger ms-1" id="count-REJECTED">0</span>
-                </button>
-            </li>
-        </ul>
-
         <!-- Reservations Card -->
-        <section class="sl-card border-top-0 rounded-top-0" aria-label="Reservation History">
-            <div class="p-3 px-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <span class="fw-semibold text-dark" id="results-count">Loading reservations...</span>
+        <section class="sl-card" aria-label="Reservation History">
+            <div class="p-3 px-md-4 border-bottom d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+                <!-- Status Filter Pills -->
+                <ul class="nav sl-tabs" id="status-tabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" type="button" role="tab" data-status="ALL" aria-selected="true">
+                            All <span class="badge rounded-pill text-bg-secondary ms-1" id="count-ALL">0</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" type="button" role="tab" data-status="PENDING" aria-selected="false">
+                            Pending <span class="badge rounded-pill text-bg-warning ms-1" id="count-PENDING">0</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" type="button" role="tab" data-status="APPROVED" aria-selected="false">
+                            Approved <span class="badge rounded-pill text-bg-success ms-1" id="count-APPROVED">0</span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" type="button" role="tab" data-status="REJECTED" aria-selected="false">
+                            Rejected <span class="badge rounded-pill text-bg-danger ms-1" id="count-REJECTED">0</span>
+                        </button>
+                    </li>
+                </ul>
+
+                <!-- Quick Filter Input -->
+                <div class="input-group input-group-sm" style="max-width: 280px;">
+                    <span class="input-group-text"><i class="bi bi-search text-muted"></i></span>
+                    <input
+                        type="search"
+                        class="form-control"
+                        id="reservation-search"
+                        placeholder="Filter by device or institution..."
+                        autocomplete="off"
+                    >
+                </div>
+            </div>
+
+            <div class="px-3 px-md-4 py-2 bg-light border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <span class="small fw-semibold text-dark" id="results-count">Loading reservations...</span>
                 <span class="small text-muted">
-                    <i class="bi bi-info-circle me-1"></i>Reservations cannot be cancelled or deleted in MVP; all records are kept as history.
+                    <i class="bi bi-info-circle me-1"></i>Reservations cannot be cancelled or deleted in MVP; all records remain as permanent history.
                 </span>
             </div>
 
@@ -78,14 +92,14 @@
 
     <footer class="sl-footer py-3 mt-5">
         <div class="container-xl px-3 px-lg-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
-            <span>ShareLab — Educational Equipment Sharing Platform</span>
+            <span><i class="bi bi-share-fill text-primary me-1"></i><strong>ShareLab</strong> — Educational Equipment Sharing Platform</span>
             <span>Authenticated Institutional Portal</span>
         </div>
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="js/api.js"></script>
-    <script src="js/auth.js"></script>
-    <script src="js/my-reservations.js"></script>
+    <script src="js/api.js?v=2"></script>
+    <script src="js/auth.js?v=2"></script>
+    <script src="js/my-reservations.js?v=2"></script>
 </body>
 </html>

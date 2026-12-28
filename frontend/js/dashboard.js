@@ -1,11 +1,12 @@
 /**
  * ShareLab Dashboard Controller
- * Loads live role-aware summary metrics and recent catalog equipment from the REST API.
+ * Loads live role-aware summary metrics, reservation activity, and recent catalog equipment from the REST API.
  */
 (function () {
     "use strict";
 
     const alertContainer = document.getElementById("page-alert");
+    const welcomeAvatar = document.getElementById("welcome-avatar");
     const welcomeTitle = document.getElementById("welcome-title");
     const welcomeSubtitle = document.getElementById("welcome-subtitle");
     const loadingEl = document.getElementById("dashboard-loading");
@@ -13,19 +14,38 @@
     const statsGrid = document.getElementById("stats-grid");
     const quickActionsGrid = document.getElementById("quick-actions-grid");
     const recentContainer = document.getElementById("recent-equipment-container");
+    const activityTitle = document.getElementById("activity-title");
+    const activitySubtitle = document.getElementById("activity-subtitle");
+    const activityLink = document.getElementById("activity-link");
+    const activityContainer = document.getElementById("recent-activity-container");
 
-    function renderStatCard({ label, value, detail, icon, iconClass }) {
+    function renderStatCard({ label, value, detail, icon, iconClass, highlight = false, href = null }) {
+        const highlightCls = highlight ? " sl-stat-card-highlight" : "";
+        const inner = `
+            <div class="d-flex align-items-start justify-content-between gap-3">
+                <div>
+                    <div class="sl-stat-label mb-1">${ShareLabUI.escapeHtml(label)}</div>
+                    <div class="sl-stat-value">${ShareLabUI.escapeHtml(value)}</div>
+                    <div class="small text-muted mt-1">${ShareLabUI.escapeHtml(detail)}</div>
+                </div>
+                <div class="sl-stat-icon ${iconClass}">
+                    <i class="bi ${icon}"></i>
+                </div>
+            </div>
+        `;
+        if (href) {
+            return `
+                <div class="col-12 col-sm-6 col-xl-3">
+                    <a href="${href}" class="sl-card sl-card-hover sl-stat-card d-block text-decoration-none${highlightCls}">
+                        ${inner}
+                    </a>
+                </div>
+            `;
+        }
         return `
             <div class="col-12 col-sm-6 col-xl-3">
-                <div class="sl-card sl-stat-card d-flex align-items-start justify-content-between gap-3">
-                    <div>
-                        <div class="sl-stat-label mb-1">${ShareLabUI.escapeHtml(label)}</div>
-                        <div class="sl-stat-value">${ShareLabUI.escapeHtml(value)}</div>
-                        <div class="small text-muted mt-1">${ShareLabUI.escapeHtml(detail)}</div>
-                    </div>
-                    <div class="sl-stat-icon ${iconClass}">
-                        <i class="bi ${icon}"></i>
-                    </div>
+                <div class="sl-card sl-stat-card${highlightCls}">
+                    ${inner}
                 </div>
             </div>
         `;
@@ -71,18 +91,23 @@
             const ownBadge = isOwnOrg
                 ? `<span class="sl-badge sl-badge-own-org ms-1">Your Org</span>`
                 : "";
-            const modelText = item.model ? ShareLabUI.escapeHtml(item.model) : `<span class="text-muted">—</span>`;
+            const modelText = item.model ? ShareLabUI.escapeHtml(item.model) : `<span class="text-muted">Model not specified</span>`;
             return `
                 <tr>
                     <td class="ps-3 ps-md-4">
-                        <a href="equipment-detail.html?id=${encodeURIComponent(item.id)}" class="fw-semibold text-decoration-none text-dark">
-                            ${ShareLabUI.escapeHtml(item.name)}
-                        </a>
-                        <div class="small text-muted">${modelText}</div>
+                        <div class="d-flex align-items-center gap-3">
+                            ${ShareLabUI.renderCategoryIcon(item.categoryName)}
+                            <div>
+                                <a href="equipment-detail.html?id=${encodeURIComponent(item.id)}" class="fw-semibold text-decoration-none text-dark">
+                                    ${ShareLabUI.escapeHtml(item.name)}
+                                </a>
+                                <div class="small text-muted">${modelText}</div>
+                            </div>
+                        </div>
                     </td>
-                    <td>${ShareLabUI.escapeHtml(item.categoryName)}</td>
+                    <td>${ShareLabUI.renderCategoryPill(item.categoryName)}</td>
                     <td>
-                        ${ShareLabUI.escapeHtml(item.organizationName)}
+                        <span class="small fw-medium">${ShareLabUI.escapeHtml(item.organizationName)}</span>
                         ${ownBadge}
                     </td>
                     <td>${ShareLabUI.renderConditionBadge(item.condition)}</td>
@@ -113,6 +138,99 @@
         `;
     }
 
+    function renderActivityPanel({ admin, incomingRequests, myReservations }) {
+        if (admin) {
+            activityTitle.textContent = "Incoming Requests";
+            activitySubtitle.textContent = "Requests for your institution's devices";
+            activityLink.href = "incoming-requests.html";
+            activityLink.textContent = "Manage";
+
+            if (!incomingRequests || incomingRequests.length === 0) {
+                activityContainer.innerHTML = `
+                    <div class="sl-empty-state py-4">
+                        <i class="bi bi-inbox"></i>
+                        <p class="fw-semibold small mb-1">No incoming requests yet</p>
+                        <p class="small mb-0">Partner requests for your devices will appear here.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const prioritized = [...incomingRequests]
+                .sort((a, b) => {
+                    if (a.status === "PENDING" && b.status !== "PENDING") {
+                        return -1;
+                    }
+                    if (a.status !== "PENDING" && b.status === "PENDING") {
+                        return 1;
+                    }
+                    return new Date(b.createdAt) - new Date(a.createdAt);
+                })
+                .slice(0, 4);
+
+            const itemsHtml = prioritized.map((req) => `
+                <div class="p-3 border-bottom d-flex align-items-start justify-content-between gap-2 ${req.status === "PENDING" ? "sl-row-pending" : ""}">
+                    <div class="min-w-0">
+                        <div class="fw-semibold small text-dark text-truncate">${ShareLabUI.escapeHtml(req.equipmentName)}</div>
+                        <div class="small text-muted text-truncate">
+                            ${ShareLabUI.escapeHtml(req.requestedByFullName)} • ${ShareLabUI.escapeHtml(req.requestedByOrganizationName)}
+                        </div>
+                        <div class="small text-secondary mt-1">
+                            <i class="bi bi-calendar-event me-1"></i>${ShareLabUI.formatDate(req.startDate)} – ${ShareLabUI.formatDate(req.endDate)}
+                        </div>
+                    </div>
+                    <div class="text-end flex-shrink-0">
+                        ${ShareLabUI.renderStatusBadge(req.status)}
+                    </div>
+                </div>
+            `).join("");
+
+            activityContainer.innerHTML = `<div>${itemsHtml}</div>`;
+            return;
+        }
+
+        activityTitle.textContent = "My Recent Requests";
+        activitySubtitle.textContent = "Your latest reservation submissions";
+        activityLink.href = "my-reservations.html";
+        activityLink.textContent = "History";
+
+        if (!myReservations || myReservations.length === 0) {
+            activityContainer.innerHTML = `
+                <div class="sl-empty-state py-4">
+                    <i class="bi bi-calendar2-plus"></i>
+                    <p class="fw-semibold small mb-1">No reservations requested yet</p>
+                    <p class="small mb-3">Browse partner institutions' devices to submit a request.</p>
+                    <a href="equipment.html" class="btn btn-sm btn-outline-primary">Browse Catalog</a>
+                </div>
+            `;
+            return;
+        }
+
+        const latest = [...myReservations]
+            .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+            .slice(0, 4);
+
+        const itemsHtml = latest.map((res) => `
+            <div class="p-3 border-bottom d-flex align-items-start justify-content-between gap-2">
+                <div class="min-w-0">
+                    <a href="equipment-detail.html?id=${encodeURIComponent(res.equipmentId)}" class="fw-semibold small text-dark text-decoration-none d-block text-truncate">
+                        ${ShareLabUI.escapeHtml(res.equipmentName)}
+                    </a>
+                    <div class="small text-muted text-truncate">${ShareLabUI.escapeHtml(res.equipmentOrganizationName)}</div>
+                    <div class="small text-secondary mt-1">
+                        <i class="bi bi-calendar-event me-1"></i>${ShareLabUI.formatDate(res.startDate)} – ${ShareLabUI.formatDate(res.endDate)}
+                    </div>
+                </div>
+                <div class="text-end flex-shrink-0 d-flex flex-column align-items-end gap-1">
+                    ${ShareLabUI.renderStatusBadge(res.status)}
+                    ${res.status === "APPROVED" ? ShareLabUI.renderApprovedPhaseBadge(res.startDate, res.endDate) : ""}
+                </div>
+            </div>
+        `).join("");
+
+        activityContainer.innerHTML = `<div>${itemsHtml}</div>`;
+    }
+
     async function init() {
         const authResult = await ShareLabAuth.requireAuth({ activePage: "dashboard" });
         if (!authResult) {
@@ -121,9 +239,12 @@
         const { user } = authResult;
         const admin = ShareLabAuth.isOrgAdmin(user);
 
+        if (welcomeAvatar) {
+            welcomeAvatar.innerHTML = ShareLabUI.renderAvatar(user.fullName, "sl-avatar-lg");
+        }
         welcomeTitle.textContent = `Welcome back, ${user.fullName}`;
         welcomeSubtitle.innerHTML = `
-            <span>${ShareLabUI.escapeHtml(user.organizationName)}</span>
+            <span class="fw-medium text-dark"><i class="bi bi-building me-1 text-primary"></i>${ShareLabUI.escapeHtml(user.organizationName)}</span>
             <span class="text-muted">•</span>
             <span>${ShareLabUI.escapeHtml(ShareLabUI.formatOrgType(user.organizationType))}</span>
             ${ShareLabUI.renderRoleBadge(user.role)}
@@ -141,6 +262,8 @@
                     ShareLabApi.getMyOrgEquipment(),
                     ShareLabApi.getIncomingReservations()
                 );
+            } else {
+                requests.push(ShareLabApi.getOrganizations());
             }
 
             const results = await Promise.all(requests);
@@ -150,23 +273,7 @@
             const myPendingCount = myReservations.filter((r) => r.status === "PENDING").length;
             const myApprovedCount = myReservations.filter((r) => r.status === "APPROVED").length;
 
-            const statCards = [
-                renderStatCard({
-                    label: "Active Catalog Equipment",
-                    value: activeEquipment.length,
-                    detail: "Available to browse across active orgs",
-                    icon: "bi-laptop",
-                    iconClass: "sl-stat-icon-primary"
-                }),
-                renderStatCard({
-                    label: "My Reservations",
-                    value: myReservations.length,
-                    detail: `${myPendingCount} pending • ${myApprovedCount} approved`,
-                    icon: "bi-calendar-check",
-                    iconClass: "sl-stat-icon-info"
-                })
-            ];
-
+            let statCards;
             if (admin) {
                 const ownEquipment = results[2] || [];
                 const incomingRequests = results[3] || [];
@@ -175,22 +282,85 @@
                 const ownInactiveCount = ownEquipment.filter((e) => e.status === "INACTIVE").length;
                 const incomingPendingCount = incomingRequests.filter((r) => r.status === "PENDING").length;
 
-                statCards.push(
+                statCards = [
                     renderStatCard({
-                        label: "My Organization's Devices",
+                        label: "Active Catalog",
+                        value: activeEquipment.length,
+                        detail: "Devices across active institutions",
+                        icon: "bi-laptop",
+                        iconClass: "sl-stat-icon-primary",
+                        href: "equipment.html"
+                    }),
+                    renderStatCard({
+                        label: "My Reservations",
+                        value: myReservations.length,
+                        detail: `${myPendingCount} pending • ${myApprovedCount} approved`,
+                        icon: "bi-calendar-check",
+                        iconClass: "sl-stat-icon-info",
+                        href: "my-reservations.html"
+                    }),
+                    renderStatCard({
+                        label: "Our Institution's Devices",
                         value: ownEquipment.length,
                         detail: `${ownActiveCount} active • ${ownInactiveCount} inactive`,
                         icon: "bi-building-gear",
-                        iconClass: "sl-stat-icon-success"
+                        iconClass: "sl-stat-icon-success",
+                        href: "equipment.html?view=mine"
                     }),
                     renderStatCard({
                         label: "Incoming Requests",
                         value: incomingRequests.length,
-                        detail: `${incomingPendingCount} awaiting decision`,
+                        detail: incomingPendingCount > 0
+                            ? `${incomingPendingCount} awaiting your decision`
+                            : "All requests reviewed",
                         icon: "bi-inbox",
-                        iconClass: "sl-stat-icon-warning"
+                        iconClass: "sl-stat-icon-warning",
+                        highlight: incomingPendingCount > 0,
+                        href: "incoming-requests.html"
                     })
-                );
+                ];
+
+                renderActivityPanel({ admin: true, incomingRequests, myReservations });
+            } else {
+                const activeOrgs = results[2] || [];
+                const reservableCount = activeEquipment.filter((e) => e.organizationId !== user.organizationId).length;
+
+                statCards = [
+                    renderStatCard({
+                        label: "Active Catalog",
+                        value: activeEquipment.length,
+                        detail: `${reservableCount} from partner institutions`,
+                        icon: "bi-laptop",
+                        iconClass: "sl-stat-icon-primary",
+                        href: "equipment.html"
+                    }),
+                    renderStatCard({
+                        label: "Active Institutions",
+                        value: activeOrgs.length,
+                        detail: "Participating schools & universities",
+                        icon: "bi-buildings",
+                        iconClass: "sl-stat-icon-success",
+                        href: "equipment.html"
+                    }),
+                    renderStatCard({
+                        label: "Pending Requests",
+                        value: myPendingCount,
+                        detail: "Awaiting administrator review",
+                        icon: "bi-clock-history",
+                        iconClass: "sl-stat-icon-warning",
+                        href: "my-reservations.html"
+                    }),
+                    renderStatCard({
+                        label: "Approved Reservations",
+                        value: myApprovedCount,
+                        detail: `${myReservations.length} total requests submitted`,
+                        icon: "bi-calendar2-check",
+                        iconClass: "sl-stat-icon-info",
+                        href: "my-reservations.html"
+                    })
+                ];
+
+                renderActivityPanel({ admin: false, incomingRequests: [], myReservations });
             }
 
             statsGrid.innerHTML = statCards.join("");

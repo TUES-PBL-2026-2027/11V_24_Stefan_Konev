@@ -6,7 +6,7 @@
     <title>Equipment Catalog — ShareLab</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <link href="css/styles.css" rel="stylesheet">
+    <link href="css/styles.css?v=2" rel="stylesheet">
 </head>
 <body>
     <div id="navbar-container"></div>
@@ -22,26 +22,21 @@
                     Search and filter active physical equipment across partner institutions.
                 </p>
             </div>
-            <div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <!-- ORG_ADMIN Segmented View Switcher -->
+                <div class="sl-segmented d-none" id="equipment-tabs" role="tablist" aria-label="Equipment scope">
+                    <button class="sl-segmented-btn active" id="tab-catalog" type="button" role="tab" aria-selected="true">
+                        <i class="bi bi-globe2"></i>Active Catalog
+                    </button>
+                    <button class="sl-segmented-btn" id="tab-mine" type="button" role="tab" aria-selected="false">
+                        <i class="bi bi-building-gear"></i>My Org's Devices
+                    </button>
+                </div>
                 <a href="equipment-form.html" class="btn btn-sl-primary">
                     <i class="bi bi-plus-circle me-1"></i>Publish Equipment
                 </a>
             </div>
         </div>
-
-        <!-- ORG_ADMIN View Switcher Tabs -->
-        <ul class="nav nav-tabs sl-tabs mb-0 d-none" id="equipment-tabs" role="tablist">
-            <li class="nav-item" role="presentation">
-                <button class="nav-link active" id="tab-catalog" type="button" role="tab" aria-selected="true">
-                    <i class="bi bi-globe me-1"></i>Active Catalog
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" id="tab-mine" type="button" role="tab" aria-selected="false">
-                    <i class="bi bi-building-gear me-1"></i>My Organization's Equipment
-                </button>
-            </li>
-        </ul>
 
         <!-- Filter Bar -->
         <section class="sl-card p-3 p-md-4 mb-4" id="filter-card" aria-label="Equipment Filters">
@@ -49,12 +44,12 @@
                 <div class="col-12 col-md-4">
                     <label for="filter-name" class="form-label fw-semibold small mb-1">Device Name</label>
                     <div class="input-group">
-                        <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
+                        <span class="input-group-text"><i class="bi bi-search text-muted"></i></span>
                         <input
                             type="search"
                             class="form-control"
                             id="filter-name"
-                            placeholder="Search by name (e.g. Laptop)"
+                            placeholder="Search by name (e.g. Laptop, Prusa)..."
                             autocomplete="off"
                         >
                     </div>
@@ -85,20 +80,33 @@
 
                 <div class="col-12 col-md-2 d-flex gap-2">
                     <button type="submit" class="btn btn-sl-primary flex-grow-1" id="apply-filters-btn">
-                        Filter
+                        Search
                     </button>
-                    <button type="button" class="btn btn-outline-secondary" id="reset-filters-btn" title="Reset filters">
+                    <button type="button" class="btn btn-outline-secondary" id="reset-filters-btn" title="Reset all filters">
                         Reset
                     </button>
                 </div>
             </form>
+
+            <!-- Active Filter Chips -->
+            <div id="active-filters-bar" class="d-none flex-wrap align-items-center gap-2 pt-3 mt-3 border-top"></div>
         </section>
 
-        <!-- Results Card -->
+        <!-- Results Section -->
         <section class="sl-card" aria-label="Equipment Results">
             <div class="p-3 px-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <span class="fw-semibold text-dark" id="results-count">Loading equipment...</span>
-                <span class="small text-muted" id="results-hint"></span>
+                <div>
+                    <span class="fw-bold text-dark" id="results-count">Loading equipment...</span>
+                    <span class="small text-muted ms-2 d-none d-sm-inline" id="results-hint"></span>
+                </div>
+                <div class="sl-segmented" role="group" aria-label="Display layout">
+                    <button type="button" class="sl-segmented-btn active" id="layout-grid-btn" title="Card grid view">
+                        <i class="bi bi-grid-3x3-gap"></i><span class="d-none d-sm-inline">Cards</span>
+                    </button>
+                    <button type="button" class="sl-segmented-btn" id="layout-table-btn" title="Compact table view">
+                        <i class="bi bi-table"></i><span class="d-none d-sm-inline">Table</span>
+                    </button>
+                </div>
             </div>
 
             <div id="equipment-loading" class="text-center py-5">
@@ -114,14 +122,14 @@
 
     <footer class="sl-footer py-3 mt-5">
         <div class="container-xl px-3 px-lg-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2">
-            <span>ShareLab — Educational Equipment Sharing Platform</span>
+            <span><i class="bi bi-share-fill text-primary me-1"></i><strong>ShareLab</strong> — Educational Equipment Sharing Platform</span>
             <span>Authenticated Institutional Portal</span>
         </div>
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="js/api.js"></script>
-    <script src="js/auth.js"></script>
-    <script src="js/equipment.js"></script>
+    <script src="js/api.js?v=2"></script>
+    <script src="js/auth.js?v=2"></script>
+    <script src="js/equipment.js?v=2"></script>
 </body>
 </html>

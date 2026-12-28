@@ -1,12 +1,13 @@
 /**
  * ShareLab My Reservations Controller
- * Displays the authenticated user's full reservation request history with status filtering.
+ * Displays the authenticated user's full reservation request history with status & keyword filtering.
  */
 (function () {
     "use strict";
 
     const alertContainer = document.getElementById("page-alert");
     const refreshBtn = document.getElementById("refresh-btn");
+    const searchInput = document.getElementById("reservation-search");
     const resultsCountEl = document.getElementById("results-count");
     const loadingEl = document.getElementById("reservations-loading");
     const resultsEl = document.getElementById("reservations-results");
@@ -37,37 +38,62 @@
         });
     }
 
+    function matchesSearch(res, query) {
+        if (!query) {
+            return true;
+        }
+        const haystack = [
+            res.equipmentName,
+            res.equipmentModel,
+            res.equipmentOrganizationName,
+            res.requestNote
+        ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+        return haystack.includes(query);
+    }
+
     function renderReservations() {
-        const filtered = activeStatus === "ALL"
-            ? allReservations
-            : allReservations.filter((r) => r.status === activeStatus);
+        const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
+        const filtered = allReservations.filter((r) => {
+            if (activeStatus !== "ALL" && r.status !== activeStatus) {
+                return false;
+            }
+            return matchesSearch(r, query);
+        });
 
         const label = filtered.length === 1 ? "reservation" : "reservations";
         resultsCountEl.textContent = activeStatus === "ALL"
-            ? `${filtered.length} total ${label}`
+            ? `${filtered.length} ${label} shown`
             : `${filtered.length} ${activeStatus.toLowerCase()} ${label}`;
 
         if (filtered.length === 0) {
-            const isFiltered = activeStatus !== "ALL" && allReservations.length > 0;
+            const isFiltered = (activeStatus !== "ALL" || query !== "") && allReservations.length > 0;
             resultsEl.innerHTML = `
                 <div class="sl-empty-state">
                     <i class="bi bi-calendar-x"></i>
                     <p class="fw-semibold mb-1">
-                        ${isFiltered ? `No ${activeStatus.toLowerCase()} reservations` : "No reservation requests yet"}
+                        ${isFiltered ? "No matching reservations found" : "No reservation requests yet"}
                     </p>
                     <p class="small mb-3">
                         ${isFiltered
-                            ? "Try switching to another status tab to view your remaining history."
+                            ? "Try clearing the search box or switching to another status filter."
                             : "Browse available equipment from partner institutions to submit your first request."}
                     </p>
                     ${isFiltered
-                        ? `<button type="button" class="btn btn-sm btn-outline-secondary" id="show-all-btn">Show All Reservations</button>`
+                        ? `<button type="button" class="btn btn-sm btn-outline-secondary" id="show-all-btn">Clear Filters</button>`
                         : `<a href="equipment.html" class="btn btn-sm btn-sl-primary"><i class="bi bi-search me-1"></i>Browse Equipment</a>`}
                 </div>
             `;
             const showAllBtn = document.getElementById("show-all-btn");
             if (showAllBtn) {
-                showAllBtn.addEventListener("click", () => setActiveTab("ALL"));
+                showAllBtn.addEventListener("click", () => {
+                    if (searchInput) {
+                        searchInput.value = "";
+                    }
+                    setActiveTab("ALL");
+                });
             }
             return;
         }
@@ -95,10 +121,10 @@
 
             const decisionHtml = res.decidedAt
                 ? `<div class="small text-dark mt-1">
-                       <i class="bi bi-person-check me-1 text-muted"></i>Decided by ${ShareLabUI.escapeHtml(res.decidedByFullName || "Admin")}
+                       <i class="bi bi-person-check me-1 text-primary"></i>Decided by ${ShareLabUI.escapeHtml(res.decidedByFullName || "Admin")}
                    </div>
                    <div class="small text-muted">${ShareLabUI.formatDateTime(res.decidedAt)}</div>`
-                : `<div class="small text-muted mt-1">Awaiting decision</div>`;
+                : `<div class="small text-muted mt-1"><i class="bi bi-hourglass-split me-1"></i>Awaiting administrator review</div>`;
 
             return `
                 <tr>
@@ -109,9 +135,11 @@
                         <div class="small text-muted">${modelText}</div>
                         ${inactiveBadge}
                     </td>
-                    <td>${ShareLabUI.escapeHtml(res.equipmentOrganizationName)}</td>
+                    <td>
+                        <span class="fw-medium"><i class="bi bi-building text-muted me-1"></i>${ShareLabUI.escapeHtml(res.equipmentOrganizationName)}</span>
+                    </td>
                     <td class="text-nowrap">
-                        <div class="fw-medium">
+                        <div class="fw-semibold">
                             ${ShareLabUI.formatDate(res.startDate)} – ${ShareLabUI.formatDate(res.endDate)}
                         </div>
                         ${daysLabel}
@@ -196,6 +224,10 @@
                 setActiveTab(btn.getAttribute("data-status"));
             });
         });
+
+        if (searchInput) {
+            searchInput.addEventListener("input", renderReservations);
+        }
 
         refreshBtn.addEventListener("click", loadReservations);
         await loadReservations();

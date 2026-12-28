@@ -11,6 +11,7 @@
     const contentEl = document.getElementById("detail-content");
 
     const breadcrumbName = document.getElementById("breadcrumb-name");
+    const categoryIconEl = document.getElementById("detail-category-icon");
     const statusBadgeEl = document.getElementById("detail-status-badge");
     const conditionBadgeEl = document.getElementById("detail-condition-badge");
     const ownOrgBadgeEl = document.getElementById("detail-own-org-badge");
@@ -27,6 +28,7 @@
     const createdAtEl = document.getElementById("detail-created-at");
 
     const reservationContentEl = document.getElementById("reservation-content");
+    const myDeviceReservationsEl = document.getElementById("my-device-reservations");
     const managementPanel = document.getElementById("management-panel");
     const editBtn = document.getElementById("edit-equipment-btn");
     const deactivateBtn = document.getElementById("deactivate-btn");
@@ -42,12 +44,58 @@
         errorEl.classList.remove("d-none");
     }
 
+    async function loadMyExistingDeviceRequests(equipmentId) {
+        if (!myDeviceReservationsEl) {
+            return;
+        }
+        try {
+            const allMine = await ShareLabApi.getMyReservations() || [];
+            const matching = allMine.filter((r) => String(r.equipmentId) === String(equipmentId));
+            if (matching.length === 0) {
+                myDeviceReservationsEl.classList.add("d-none");
+                myDeviceReservationsEl.innerHTML = "";
+                return;
+            }
+
+            const items = matching.slice(0, 5).map((res) => `
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 border-bottom">
+                    <div class="small">
+                        <i class="bi bi-calendar-event text-muted me-1"></i>
+                        <span class="fw-semibold">${ShareLabUI.formatDate(res.startDate)} – ${ShareLabUI.formatDate(res.endDate)}</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-1">
+                        ${ShareLabUI.renderStatusBadge(res.status)}
+                        ${res.status === "APPROVED" ? ShareLabUI.renderApprovedPhaseBadge(res.startDate, res.endDate) : ""}
+                    </div>
+                </div>
+            `).join("");
+
+            myDeviceReservationsEl.innerHTML = `
+                <div class="sl-card-subtle p-3">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="small fw-bold text-uppercase text-muted">
+                            <i class="bi bi-clock-history me-1"></i>Your Requests on This Device (${matching.length})
+                        </span>
+                        <a href="my-reservations.html" class="small text-decoration-none">View all</a>
+                    </div>
+                    ${items}
+                </div>
+            `;
+            myDeviceReservationsEl.classList.remove("d-none");
+        } catch {
+            // Non-blocking supplementary info
+        }
+    }
+
     function renderReservationSection(equipment, user) {
         const isOwnOrg = equipment.organizationId === user.organizationId;
 
         if (isOwnOrg) {
+            if (myDeviceReservationsEl) {
+                myDeviceReservationsEl.classList.add("d-none");
+            }
             reservationContentEl.innerHTML = `
-                <div class="alert alert-info d-flex align-items-start gap-2 mb-0" role="status">
+                <div class="alert alert-info d-flex align-items-start gap-2 mb-0 rounded-3" role="status">
                     <i class="bi bi-info-circle-fill mt-1 flex-shrink-0"></i>
                     <div>You cannot reserve equipment belonging to your own organization.</div>
                 </div>
@@ -55,9 +103,11 @@
             return;
         }
 
+        loadMyExistingDeviceRequests(equipment.id);
+
         if (equipment.status === "INACTIVE") {
             reservationContentEl.innerHTML = `
-                <div class="alert alert-warning d-flex align-items-start gap-2 mb-0" role="status">
+                <div class="alert alert-warning d-flex align-items-start gap-2 mb-0 rounded-3" role="status">
                     <i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0"></i>
                     <div>This equipment is currently inactive and cannot accept new reservation requests.</div>
                 </div>
@@ -69,8 +119,17 @@
         reservationContentEl.innerHTML = `
             <div id="reservation-alert" aria-live="polite"></div>
             <p class="text-muted small mb-3">
-                Submit a temporary reservation request for this device. Dates are inclusive of both start and end dates, and requests remain <strong>PENDING</strong> until approved or rejected by the owning institution's administrator.
+                Submit a temporary reservation request for this device. Dates are <strong>inclusive</strong> of both start and end dates, and requests remain <strong>PENDING</strong> until approved or rejected by the owning institution's administrator.
             </p>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <span class="small text-muted fw-semibold">Quick select:</span>
+                <button type="button" class="sl-preset-chip" data-preset="today">Today (1 day)</button>
+                <button type="button" class="sl-preset-chip" data-preset="tomorrow">Tomorrow (1 day)</button>
+                <button type="button" class="sl-preset-chip" data-preset="3days">Next 3 Days</button>
+                <button type="button" class="sl-preset-chip" data-preset="7days">Next 7 Days</button>
+            </div>
+
             <form id="reservation-form" novalidate>
                 <div class="row g-3 mb-3">
                     <div class="col-12 col-sm-6">
@@ -103,8 +162,8 @@
                     </div>
                 </div>
 
-                <div class="small text-muted mb-3 d-none" id="res-duration-preview">
-                    <i class="bi bi-calendar-range me-1 text-primary"></i>
+                <div class="sl-duration-box mb-3 d-none" id="res-duration-preview">
+                    <i class="bi bi-calendar-range me-1"></i>
                     <span id="res-duration-text"></span>
                 </div>
 
@@ -156,6 +215,7 @@
         const submitBtn = document.getElementById("res-submit-btn");
         const submitSpinner = document.getElementById("res-submit-spinner");
         const submitText = document.getElementById("res-submit-text");
+        const presetButtons = reservationContentEl.querySelectorAll("[data-preset]");
 
         const fieldInputs = {
             startDate: startInput,
@@ -190,9 +250,10 @@
                 durationPreview.classList.add("d-none");
                 return;
             }
+            const formattedRange = `${ShareLabUI.formatDate(start)} → ${ShareLabUI.formatDate(end)}`;
             durationText.textContent = days === 1
-                ? "1 day (one-day reservation)"
-                : `${days} days (inclusive)`;
+                ? `${formattedRange} • 1 day (one-day reservation)`
+                : `${formattedRange} • ${days} days (inclusive)`;
             durationPreview.classList.remove("d-none");
         }
 
@@ -208,11 +269,40 @@
                 : `<i class="bi bi-send me-1"></i>Submit Reservation Request`;
         }
 
+        presetButtons.forEach((btn) => {
+            btn.addEventListener("click", () => {
+                clearValidation();
+                const today = ShareLabUI.getTodayIsoDate();
+                const preset = btn.getAttribute("data-preset");
+                if (preset === "today") {
+                    startInput.value = today;
+                    endInput.value = today;
+                } else if (preset === "tomorrow") {
+                    const tmr = ShareLabUI.addDaysIsoDate(today, 1);
+                    startInput.value = tmr;
+                    endInput.value = tmr;
+                } else if (preset === "3days") {
+                    const start = ShareLabUI.addDaysIsoDate(today, 1);
+                    startInput.value = start;
+                    endInput.value = ShareLabUI.addDaysIsoDate(start, 2);
+                } else if (preset === "7days") {
+                    const start = ShareLabUI.addDaysIsoDate(today, 1);
+                    startInput.value = start;
+                    endInput.value = ShareLabUI.addDaysIsoDate(start, 6);
+                }
+                endInput.min = startInput.value || today;
+                updateDurationPreview();
+            });
+        });
+
         startInput.addEventListener("change", () => {
             const todayIso = ShareLabUI.getTodayIsoDate();
             endInput.min = startInput.value && startInput.value >= todayIso
                 ? startInput.value
                 : todayIso;
+            if (endInput.value && startInput.value && endInput.value < startInput.value) {
+                endInput.value = startInput.value;
+            }
             updateDurationPreview();
         });
 
@@ -269,10 +359,11 @@
                 endInput.min = todayIso;
                 updateNoteCounter();
                 durationPreview.classList.add("d-none");
+                loadMyExistingDeviceRequests(equipment.id);
 
                 const rangeText = `${ShareLabUI.formatDate(created.startDate)} – ${ShareLabUI.formatDate(created.endDate)}`;
                 alertBox.innerHTML = `
-                    <div class="alert alert-success alert-dismissible fade show d-flex align-items-start gap-2 shadow-sm" role="alert">
+                    <div class="alert alert-success alert-dismissible fade show d-flex align-items-start gap-2 shadow-sm rounded-3" role="alert">
                         <i class="bi bi-check-circle-fill mt-1 flex-shrink-0"></i>
                         <div class="flex-grow-1">
                             <div class="fw-semibold">Reservation request submitted!</div>
@@ -317,6 +408,9 @@
 
         document.title = `${equipment.name} — ShareLab`;
         breadcrumbName.textContent = equipment.name;
+        if (categoryIconEl) {
+            categoryIconEl.innerHTML = ShareLabUI.renderCategoryIcon(equipment.categoryName, "sl-cat-icon-lg");
+        }
         nameEl.textContent = equipment.name;
         modelEl.textContent = equipment.model && equipment.model.trim() !== ""
             ? `Model: ${equipment.model}`
@@ -327,7 +421,7 @@
         conditionBadgeEl.innerHTML = ShareLabUI.renderConditionBadge(equipment.condition);
         ownOrgBadgeEl.classList.toggle("d-none", !isOwnOrg);
 
-        categoryEl.textContent = equipment.categoryName;
+        categoryEl.innerHTML = ShareLabUI.renderCategoryPill(equipment.categoryName);
         metaModelEl.textContent = modelDisplay;
         metaConditionEl.innerHTML = ShareLabUI.renderConditionBadge(equipment.condition);
         metaStatusEl.innerHTML = ShareLabUI.renderStatusBadge(equipment.status);

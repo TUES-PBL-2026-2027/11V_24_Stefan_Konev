@@ -1,6 +1,6 @@
 /**
  * ShareLab Organization Profile Controller (ORG_ADMIN only)
- * Loads and updates the acting administrator's organization profile.
+ * Loads and updates the acting administrator's organization profile with live preview feedback.
  */
 (function () {
     "use strict";
@@ -15,6 +15,7 @@
     const layoutEl = document.getElementById("org-layout");
 
     const form = document.getElementById("org-form");
+    const dirtyBadge = document.getElementById("org-dirty-badge");
     const nameInput = document.getElementById("org-name");
     const typeSelect = document.getElementById("org-type");
     const addressInput = document.getElementById("org-address");
@@ -24,6 +25,12 @@
     const saveSpinner = document.getElementById("save-spinner");
     const saveText = document.getElementById("save-text");
     const resetBtn = document.getElementById("reset-btn");
+
+    const previewNameEl = document.getElementById("preview-name");
+    const previewTypeEl = document.getElementById("preview-type");
+    const previewAddressEl = document.getElementById("preview-address");
+    const previewEmailEl = document.getElementById("preview-email");
+    const previewPhoneEl = document.getElementById("preview-phone");
 
     const summaryStatusEl = document.getElementById("summary-status");
     const summaryTypeEl = document.getElementById("summary-type");
@@ -47,6 +54,39 @@
     let currentUser = null;
     let currentOrganization = null;
 
+    function updateLivePreviewAndDirtyState() {
+        const name = nameInput.value.trim();
+        const type = typeSelect.value;
+        const address = addressInput.value.trim();
+        const email = emailInput.value.trim();
+        const phone = phoneInput.value.trim();
+
+        if (previewNameEl) {
+            previewNameEl.textContent = name || "Organization Name";
+        }
+        if (previewTypeEl) {
+            previewTypeEl.textContent = type ? ShareLabUI.formatOrgType(type) : "Institution Type";
+        }
+        if (previewAddressEl) {
+            previewAddressEl.textContent = address || "Address not specified";
+        }
+        if (previewEmailEl) {
+            previewEmailEl.textContent = email || "Contact email not specified";
+        }
+        if (previewPhoneEl) {
+            previewPhoneEl.textContent = phone || "Phone not specified";
+        }
+
+        if (currentOrganization && dirtyBadge) {
+            const isDirty = name !== (currentOrganization.name || "")
+                || type !== (currentOrganization.type || "")
+                || address !== (currentOrganization.address || "")
+                || email !== (currentOrganization.contactEmail || "")
+                || phone !== (currentOrganization.phone || "");
+            dirtyBadge.classList.toggle("d-none", !isDirty);
+        }
+    }
+
     function populateOrganization(org) {
         currentOrganization = org;
         nameInput.value = org.name || "";
@@ -58,6 +98,8 @@
         summaryStatusEl.innerHTML = ShareLabUI.renderStatusBadge(org.active ? "ACTIVE" : "INACTIVE");
         summaryTypeEl.textContent = ShareLabUI.formatOrgType(org.type);
         summaryCreatedAtEl.textContent = ShareLabUI.formatDateTime(org.createdAt);
+
+        updateLivePreviewAndDirtyState();
     }
 
     function clearValidation() {
@@ -203,6 +245,11 @@
 
         currentUser = authResult.user;
         pageContentEl.classList.remove("d-none");
+
+        Object.values(fieldInputs).forEach((el) => {
+            el.addEventListener("input", updateLivePreviewAndDirtyState);
+            el.addEventListener("change", updateLivePreviewAndDirtyState);
+        });
 
         form.addEventListener("submit", handleSubmit);
         resetBtn.addEventListener("click", () => {

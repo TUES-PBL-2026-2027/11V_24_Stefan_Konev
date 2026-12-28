@@ -50,7 +50,7 @@
     function setLoading(isLoading) {
         submitBtn.disabled = isLoading;
         spinner.classList.toggle("d-none", !isLoading);
-        submitText.textContent = isLoading ? "Signing in..." : "Sign In";
+        submitText.textContent = isLoading ? "Signing in..." : "Sign In to Workspace";
     }
 
     function clearValidation() {

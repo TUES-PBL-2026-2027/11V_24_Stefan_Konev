@@ -13,6 +13,7 @@
     const subtitleEl = document.getElementById("users-subtitle");
     const memberOrgLabel = document.getElementById("member-org-label");
     const refreshBtn = document.getElementById("refresh-btn");
+    const userSearchInput = document.getElementById("user-search");
     const resultsCountEl = document.getElementById("results-count");
     const loadingEl = document.getElementById("users-loading");
     const resultsEl = document.getElementById("users-results");
@@ -23,6 +24,8 @@
     const fullNameInput = document.getElementById("member-full-name");
     const emailInput = document.getElementById("member-email");
     const passwordInput = document.getElementById("member-password");
+    const pwMeterBar = document.getElementById("pw-meter-bar");
+    const pwLengthLabel = document.getElementById("pw-length-label");
     const togglePasswordBtn = document.getElementById("toggle-password-btn");
     const togglePasswordIcon = document.getElementById("toggle-password-icon");
     const createBtn = document.getElementById("create-member-btn");
@@ -59,6 +62,27 @@
         });
     }
 
+    function updatePasswordMeter() {
+        if (!pwMeterBar || !pwLengthLabel) {
+            return;
+        }
+        const len = passwordInput.value.length;
+        pwLengthLabel.textContent = `${len} ${len === 1 ? "char" : "chars"}`;
+        if (len === 0) {
+            pwMeterBar.style.width = "0%";
+            pwMeterBar.style.backgroundColor = "transparent";
+        } else if (len < 8 || len > 72) {
+            pwMeterBar.style.width = `${Math.min(100, Math.round((len / 8) * 50))}%`;
+            pwMeterBar.style.backgroundColor = "#ef4444";
+        } else if (len < 12) {
+            pwMeterBar.style.width = "68%";
+            pwMeterBar.style.backgroundColor = "#f59e0b";
+        } else {
+            pwMeterBar.style.width = "100%";
+            pwMeterBar.style.backgroundColor = "#10b981";
+        }
+    }
+
     function renderActionCell(user) {
         const isSelf = currentUser && user.id === currentUser.id;
         if (isSelf || user.role === "ORG_ADMIN") {
@@ -91,19 +115,24 @@
     }
 
     function renderUsers() {
+        const query = userSearchInput ? userSearchInput.value.trim().toLowerCase() : "";
         const filtered = allUsers.filter((u) => {
-            if (activeFilter === "ACTIVE") {
-                return u.active;
+            if (activeFilter === "ACTIVE" && !u.active) {
+                return false;
             }
-            if (activeFilter === "INACTIVE") {
-                return !u.active;
+            if (activeFilter === "INACTIVE" && u.active) {
+                return false;
+            }
+            if (query) {
+                const haystack = `${u.fullName || ""} ${u.email || ""}`.toLowerCase();
+                return haystack.includes(query);
             }
             return true;
         });
 
         const label = filtered.length === 1 ? "account" : "accounts";
         resultsCountEl.textContent = activeFilter === "ALL"
-            ? `${filtered.length} total ${label}`
+            ? `${filtered.length} ${label} shown`
             : `${filtered.length} ${activeFilter.toLowerCase()} ${label}`;
 
         if (filtered.length === 0) {
@@ -111,7 +140,7 @@
                 <div class="sl-empty-state">
                     <i class="bi bi-people"></i>
                     <p class="fw-semibold mb-1">No matching accounts</p>
-                    <p class="small mb-0">Try selecting another status filter or create a new member account.</p>
+                    <p class="small mb-0">Try clearing the search input or selecting another status filter.</p>
                 </div>
             `;
             return;
@@ -134,10 +163,15 @@
             return `
                 <tr>
                     <td class="ps-3 ps-md-4">
-                        <div class="fw-semibold text-dark">
-                            ${ShareLabUI.escapeHtml(user.fullName)}${youBadge}
+                        <div class="d-flex align-items-center gap-3">
+                            ${ShareLabUI.renderAvatar(user.fullName)}
+                            <div>
+                                <div class="fw-semibold text-dark">
+                                    ${ShareLabUI.escapeHtml(user.fullName)}${youBadge}
+                                </div>
+                                <div class="small text-muted">${ShareLabUI.escapeHtml(user.email)}</div>
+                            </div>
                         </div>
-                        <div class="small text-muted">${ShareLabUI.escapeHtml(user.email)}</div>
                     </td>
                     <td>${ShareLabUI.renderRoleBadge(user.role)}</td>
                     <td>${ShareLabUI.renderStatusBadge(statusKey)}</td>
@@ -322,7 +356,6 @@
 
         setCreating(true);
         try {
-            // Intentionally send only fullName, email, password (backend assigns MEMBER & own org)
             const created = await ShareLabApi.createMember({
                 fullName,
                 email,
@@ -332,6 +365,7 @@
             createForm.reset();
             passwordInput.type = "password";
             togglePasswordIcon.className = "bi bi-eye";
+            updatePasswordMeter();
 
             ShareLabUI.showAlert(
                 createAlertEl,
@@ -380,6 +414,12 @@
                 setActiveTab(btn.getAttribute("data-status"));
             });
         });
+
+        if (userSearchInput) {
+            userSearchInput.addEventListener("input", renderUsers);
+        }
+
+        passwordInput.addEventListener("input", updatePasswordMeter);
 
         resultsEl.addEventListener("click", (event) => {
             const btn = event.target.closest("button[data-action][data-id]");

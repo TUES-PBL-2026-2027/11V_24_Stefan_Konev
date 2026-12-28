@@ -1,6 +1,6 @@
 /**
  * ShareLab Incoming Reservation Requests Controller (ORG_ADMIN only)
- * Supports status filtering, approve/reject with confirmation dialogs, and conflict handling.
+ * Supports status & keyword filtering, approve/reject with confirmation dialogs, and conflict handling.
  */
 (function () {
     "use strict";
@@ -9,7 +9,9 @@
     const blockedEl = document.getElementById("access-blocked");
     const pageContentEl = document.getElementById("page-content");
     const subtitleEl = document.getElementById("incoming-subtitle");
+    const pendingCalloutEl = document.getElementById("pending-callout");
     const refreshBtn = document.getElementById("refresh-btn");
+    const searchInput = document.getElementById("incoming-search");
     const resultsCountEl = document.getElementById("results-count");
     const loadingEl = document.getElementById("requests-loading");
     const resultsEl = document.getElementById("requests-results");
@@ -39,6 +41,51 @@
                 el.textContent = String(value);
             }
         });
+
+        if (pendingCalloutEl) {
+            if (counts.PENDING > 0) {
+                const label = counts.PENDING === 1 ? "1 pending request awaits" : `${counts.PENDING} pending requests await`;
+                pendingCalloutEl.innerHTML = `
+                    <div class="sl-card p-3 sl-stat-card-highlight d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex align-items-center gap-2 small">
+                            <span class="sl-stat-icon sl-stat-icon-warning" style="width:2rem;height:2rem;font-size:0.95rem;">
+                                <i class="bi bi-bell-fill"></i>
+                            </span>
+                            <span class="fw-semibold text-dark">${ShareLabUI.escapeHtml(label)} your review.</span>
+                        </div>
+                        ${activeStatus !== "PENDING"
+                            ? `<button type="button" class="btn btn-sm btn-warning fw-semibold" id="focus-pending-btn">Filter Pending</button>`
+                            : ""}
+                    </div>
+                `;
+                pendingCalloutEl.classList.remove("d-none");
+                const focusBtn = document.getElementById("focus-pending-btn");
+                if (focusBtn) {
+                    focusBtn.addEventListener("click", () => setActiveTab("PENDING"));
+                }
+            } else {
+                pendingCalloutEl.classList.add("d-none");
+                pendingCalloutEl.innerHTML = "";
+            }
+        }
+    }
+
+    function matchesSearch(req, query) {
+        if (!query) {
+            return true;
+        }
+        const haystack = [
+            req.equipmentName,
+            req.equipmentModel,
+            req.requestedByFullName,
+            req.requestedByEmail,
+            req.requestedByOrganizationName,
+            req.requestNote
+        ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+        return haystack.includes(query);
     }
 
     function renderDecisionColumn(req) {
@@ -77,37 +124,53 @@
 
         return `
             <div class="small text-dark">
-                Decided by ${ShareLabUI.escapeHtml(req.decidedByFullName || "Admin")}
+                <i class="bi bi-person-check text-primary me-1"></i>Decided by ${ShareLabUI.escapeHtml(req.decidedByFullName || "Admin")}
             </div>
             <div class="small text-muted">${ShareLabUI.formatDateTime(req.decidedAt)}</div>
         `;
     }
 
     function renderRequests() {
-        const filtered = activeStatus === "ALL"
-            ? allRequests
-            : allRequests.filter((r) => r.status === activeStatus);
+        const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
+        const filtered = allRequests.filter((r) => {
+            if (activeStatus !== "ALL" && r.status !== activeStatus) {
+                return false;
+            }
+            return matchesSearch(r, query);
+        });
 
         const label = filtered.length === 1 ? "request" : "requests";
         resultsCountEl.textContent = activeStatus === "ALL"
-            ? `${filtered.length} total ${label}`
+            ? `${filtered.length} ${label} shown`
             : `${filtered.length} ${activeStatus.toLowerCase()} ${label}`;
 
         if (filtered.length === 0) {
-            const isFiltered = activeStatus !== "ALL" && allRequests.length > 0;
+            const isFiltered = (activeStatus !== "ALL" || query !== "") && allRequests.length > 0;
             resultsEl.innerHTML = `
                 <div class="sl-empty-state">
                     <i class="bi bi-inbox"></i>
                     <p class="fw-semibold mb-1">
-                        ${isFiltered ? `No ${activeStatus.toLowerCase()} incoming requests` : "No incoming reservation requests"}
+                        ${isFiltered ? "No matching incoming requests" : "No incoming reservation requests"}
                     </p>
-                    <p class="small mb-0">
+                    <p class="small mb-3">
                         ${isFiltered
-                            ? "Switch status tabs to inspect other requests."
+                            ? "Try clearing the search box or switching status tabs."
                             : "When partner institutions request your organization's equipment, they will appear here."}
                     </p>
+                    ${isFiltered
+                        ? `<button type="button" class="btn btn-sm btn-outline-secondary" id="clear-incoming-filters">Clear Filters</button>`
+                        : ""}
                 </div>
             `;
+            const clearBtn = document.getElementById("clear-incoming-filters");
+            if (clearBtn) {
+                clearBtn.addEventListener("click", () => {
+                    if (searchInput) {
+                        searchInput.value = "";
+                    }
+                    setActiveTab("ALL");
+                });
+            }
             return;
         }
 
@@ -129,8 +192,10 @@
                 ? `<div class="small text-secondary sl-note-preview">${ShareLabUI.escapeHtml(req.requestNote)}</div>`
                 : `<span class="text-muted small">—</span>`;
 
+            const rowClass = req.status === "PENDING" ? ` class="sl-row-pending"` : "";
+
             return `
-                <tr>
+                <tr${rowClass}>
                     <td class="ps-3 ps-md-4">
                         <a href="equipment-detail.html?id=${encodeURIComponent(req.equipmentId)}" class="fw-semibold text-decoration-none text-dark">
                             ${ShareLabUI.escapeHtml(req.equipmentName)}
@@ -139,12 +204,17 @@
                         <div class="mt-1">${ShareLabUI.renderStatusBadge(req.equipmentStatus)}</div>
                     </td>
                     <td>
-                        <div class="fw-medium">${ShareLabUI.escapeHtml(req.requestedByFullName)}</div>
-                        <div class="small text-muted">${ShareLabUI.escapeHtml(req.requestedByEmail)}</div>
-                        <div class="small text-secondary">${ShareLabUI.escapeHtml(req.requestedByOrganizationName)}</div>
+                        <div class="d-flex align-items-center gap-2">
+                            ${ShareLabUI.renderAvatar(req.requestedByFullName, "sl-avatar-sm")}
+                            <div>
+                                <div class="fw-semibold text-dark">${ShareLabUI.escapeHtml(req.requestedByFullName)}</div>
+                                <div class="small text-muted">${ShareLabUI.escapeHtml(req.requestedByEmail)}</div>
+                                <div class="small text-secondary"><i class="bi bi-building me-1"></i>${ShareLabUI.escapeHtml(req.requestedByOrganizationName)}</div>
+                            </div>
+                        </div>
                     </td>
                     <td class="text-nowrap">
-                        <div class="fw-medium">
+                        <div class="fw-semibold">
                             ${ShareLabUI.formatDate(req.startDate)} – ${ShareLabUI.formatDate(req.endDate)}
                         </div>
                         ${daysLabel}
@@ -186,6 +256,7 @@
             btn.classList.toggle("active", isSelected);
             btn.setAttribute("aria-selected", String(isSelected));
         });
+        updateCounts();
         renderRequests();
     }
 
@@ -303,6 +374,10 @@
                 setActiveTab(btn.getAttribute("data-status"));
             });
         });
+
+        if (searchInput) {
+            searchInput.addEventListener("input", renderRequests);
+        }
 
         resultsEl.addEventListener("click", (event) => {
             const btn = event.target.closest("button[data-action][data-id]");
