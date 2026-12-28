@@ -8,6 +8,8 @@ metadata:
     app: backend
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: backend
@@ -17,6 +19,7 @@ spec:
         app.kubernetes.io/part-of: sharelab
         app: backend
     spec:
+      terminationGracePeriodSeconds: 15
       containers:
         - name: backend
           image: ghcr.io/tues-pbl-2026-2027/sharelab-backend:latest
